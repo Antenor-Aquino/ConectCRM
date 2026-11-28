@@ -16,6 +16,7 @@ import { isOverdue, overdueFrom } from "../lib/taskTiming";
 import { activityScope, OVERDUE, overdueParams } from "./activities";
 import { cardScope } from "./deals";
 import { buildReport } from "./reports";
+import { formatCustomRaw } from "./cardHistory";
 import { many, type DatabaseSync, type SqlValue } from "./sql";
 import { ROLE_LABEL, type Viewer } from "./users";
 
@@ -621,4 +622,187 @@ export function chatwootTicketsForCopilot(db: DatabaseSync, viewer: Viewer | nul
       ...(r.canceled_at ? { canceladoEm: date(r.canceled_at), motivoCancelamento: r.cancel_note } : {}),
     })),
   };
+}
+
+export interface NoteSearch {
+  texto: string;
+  funil?: string;
+  responsavel?: string;
+  status?: "open" | "won" | "lost" | "all";
+  outrasNotas?: boolean;
+  limite?: number;
+}
+
+export interface MapaLinha {
+  posicao: number;
+  empresa: string;
+  valor: string | null;
+  vencedor: boolean;
+  voce: boolean;
+}
+
+/** Lê o "Mapa de apuração" de uma nota: "1º Bv Informatica · vencedor — R$ 399,00 (-55% do seu)". */
+export function parseMapaApuracao(text: string): { mapa: MapaLinha[]; suaPosicao: string | null } | null {
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((l) => /mapa\s+de\s+apura/i.test(normalizeText(l)) || /mapa\s+de\s+apura/i.test(l));
+  if (start < 0) return null;
+  const mapa: MapaLinha[] = [];
+  for (const raw of lines.slice(start + 1)) {
+    const l = raw.trim();
+    if (!l) {
+      if (mapa.length) break;
+      continue;
+    }
+    const m = l.match(/^(\d{1,3})\s*[ºo°ª.]?\s+(.+?)(?:\s+[—–-]\s+(R\$\s*[\d.]+(?:,\d{2})?))?(?:\s*\(.*\))?$/);
+    if (!m) {
+      if (mapa.length) break;
+      continue;
+    }
+    let name = m[2]!.trim();
+    const vencedor = /·\s*vencedor/i.test(name);
+    const voce = /\(você\)/i.test(name);
+    name = name.replace(/\s*·\s*vencedor/i, "").replace(/\s*\(você\)/i, "").trim();
+    mapa.push({ posicao: Number(m[1]), empresa: name, valor: m[3]?.replace(/\s+/g, " ") ?? null, vencedor: vencedor || Number(m[1]) === 1, voce });
+  }
+  if (!mapa.length) return null;
+  const pos = text.match(/sua\s+posi[cç][aã]o:\s*([^\n·]+)/i)?.[1]?.trim() ?? (mapa.find((x) => x.voce) ? `${mapa.find((x) => x.voce)!.posicao}º de ${mapa.length}` : null);
+  return { mapa, suaPosicao: pos };
+}
+
+const MAX_NOTE_CARDS = 80;
+const NOTE_BUDGET = 90_000; // caracteres de texto de notas por resposta
+
+/** Cartões cujas notas contêm o texto, com campos personalizados e as notas (para análises e planilhas). */
+export function notesForCopilot(db: DatabaseSync, viewer: Viewer | null, f: NoteSearch) {
+  const words = normalizeText(f.texto ?? "").split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return { erro: "Diga o que procurar nas notas." };
+  const pipe = resolvePipeline(db, f.funil);
+  if (isErr(pipe)) return pipe;
+  const owner = resolveOwner(db, f.responsavel);
+  if (isErr(owner)) return owner;
+  const where = ["d.deleted_at IS NULL"];
+  const params: SqlValue[] = [];
+  const status = f.status ?? "all";
+  if (status !== "all") {
+    where.push("d.status = ?");
+    params.push(status);
+  }
+  if (pipe) {
+    where.push(`d.pipeline_id IN (${pipe.ids.map(() => "?").join(", ")})`);
+    params.push(...pipe.ids);
+  }
+  if (owner) {
+    where.push(`d.owner_id IN (${owner.ids.map(() => "?").join(", ")})`);
+    params.push(...owner.ids);
+  }
+  const scope = cardScope(db, viewer);
+  const notes = many<{ id: string; deal_id: string; body: string; created_at: string }>(
+    db,
+    `SELECT n.id, n.entity_id AS deal_id, n.body, n.created_at FROM note n JOIN deal d ON d.id = n.entity_id
+     WHERE n.entity_type = 'deal' AND n.deleted_at IS NULL AND ${where.join(" AND ")}${scope.sql}
+     ORDER BY n.created_at DESC`,
+    ...params,
+    ...scope.params,
+  ).map((n) => ({ ...n, text: noteText(n.body).replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ") }));
+  const hits = notes.filter((n) => {
+    const t = normalizeText(n.text);
+    return words.every((w) => t.includes(w));
+  });
+  const cardIds = [...new Set(hits.map((n) => n.deal_id))];
+  if (!cardIds.length) return { total: 0, mostrando: 0, cartoes: [] };
+  const limit = Math.min(Math.max(1, f.limite ?? 60), MAX_NOTE_CARDS);
+  const ids = cardIds.slice(0, limit);
+  const ph = ids.map(() => "?").join(", ");
+  const cards = new Map(
+    many<{ id: string; title: string; kind: DealKind; status: DealStatus; value_cents: number; pipeline: string; stage: string; organization: string | null; person: string | null; owner: string | null; organization_id: string | null }>(
+      db,
+      `SELECT d.id, d.title, d.kind, d.status, d.value_cents, p.name AS pipeline, s.name AS stage, o.name AS organization, pe.name AS person, u.name AS owner, d.organization_id
+       FROM deal d JOIN pipeline p ON p.id = d.pipeline_id JOIN stage s ON s.id = d.stage_id
+       LEFT JOIN organization o ON o.id = d.organization_id LEFT JOIN person pe ON pe.id = d.person_id LEFT JOIN app_user u ON u.id = d.owner_id
+       WHERE d.id IN (${ph})`,
+      ...ids,
+    ).map((c) => [c.id, c]),
+  );
+  // Campos personalizados do cartão, já como texto.
+  const lookup = (sql: string) => new Map(many<{ id: string; v: string }>(db, sql).map((r) => [r.id, r.v]));
+  const names = {
+    options: lookup("SELECT id, label AS v FROM custom_field_option"),
+    users: lookup("SELECT id, name AS v FROM app_user"),
+    persons: lookup("SELECT id, name AS v FROM person"),
+    orgs: lookup("SELECT id, name AS v FROM organization"),
+  };
+  const custom = new Map<string, Record<string, string>>();
+  for (const v of many<{ entity_id: string; value: string; name: string; field_type: string }>(
+    db,
+    `SELECT v.entity_id, v.value, f.name, f.field_type FROM custom_field_value v JOIN custom_field f ON f.id = v.field_id AND f.deleted_at IS NULL
+     WHERE v.deleted_at IS NULL AND v.value IS NOT NULL AND v.entity_id IN (${ph}) ORDER BY f.position`,
+    ...ids,
+  )) {
+    const rec = custom.get(v.entity_id) ?? {};
+    rec[v.name] = formatCustomRaw(v.value, v.field_type, names);
+    custom.set(v.entity_id, rec);
+  }
+  const hitIds = new Set(hits.map((n) => n.id));
+  let budget = NOTE_BUDGET;
+  let cortado = false;
+  const out = [];
+  for (const id of ids) {
+    const c = cards.get(id);
+    if (!c) continue;
+    if (budget <= 0) {
+      cortado = true;
+      break;
+    }
+    const mine = notes.filter((n) => n.deal_id === id);
+    const found = mine.filter((n) => hitIds.has(n.id)).map((n) => {
+      const text = cut(n.text, 3000)!;
+      budget -= text.length;
+      const mapa = parseMapaApuracao(n.text);
+      return { em: date(n.created_at), texto: text, ...(mapa ? { mapaApuracao: mapa.mapa, suaPosicao: mapa.suaPosicao } : {}) };
+    });
+    const others =
+      f.outrasNotas === false
+        ? []
+        : mine
+            .filter((n) => !hitIds.has(n.id))
+            .slice(0, 6)
+            .map((n) => {
+              const text = cut(n.text, 900)!;
+              budget -= text.length;
+              return { em: date(n.created_at), texto: text };
+            });
+    out.push({
+      id,
+      titulo: c.title,
+      tipo: KIND[c.kind],
+      status: statusText(c.kind, c.status),
+      funil: c.pipeline,
+      etapa: c.stage,
+      organizacao: c.organization,
+      contato: c.person,
+      responsavel: c.owner ?? "Sem responsável",
+      valor: formatCents(c.value_cents),
+      campos: custom.get(id) ?? {},
+      notasEncontradas: found,
+      ...(others.length ? { outrasNotas: others } : {}),
+    });
+  }
+  // Placar dos mapas de apuração (todos os cartões encontrados, não só os mostrados):
+  // quantas vezes cada empresa ficou em 1º, com nomes iguais sem acento/maiúscula somados.
+  const placar = new Map<string, { empresa: string; vezes: number; cartoes: number }>();
+  let mapas = 0;
+  for (const id of cardIds) {
+    const first = hits.filter((n) => n.deal_id === id).map((n) => parseMapaApuracao(n.text)).find((m) => m?.mapa.length);
+    if (!first) continue;
+    mapas++;
+    const w = first.mapa.find((x) => x.posicao === 1);
+    if (!w) continue;
+    const k = normalizeText(w.empresa);
+    const cur = placar.get(k) ?? { empresa: w.empresa, vezes: 0, cartoes: 0 };
+    cur.vezes++;
+    cur.cartoes++;
+    placar.set(k, cur);
+  }
+  const primeirosLugares = mapas ? { cartoesComMapa: mapas, ranking: [...placar.values()].sort((a, b) => b.vezes - a.vezes || a.empresa.localeCompare(b.empresa, "pt-BR")).map(({ empresa, vezes }) => ({ empresa, vezes })) } : undefined;
+  return { total: cardIds.length, mostrando: out.length, ...(primeirosLugares ? { primeirosLugares } : {}), ...(cortado || out.length < cardIds.length ? { aviso: "Lista cortada: refine com funil, situação ou texto para ver o resto." } : {}), cartoes: out };
 }

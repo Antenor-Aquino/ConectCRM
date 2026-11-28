@@ -145,6 +145,27 @@ export const DATA_TOOLS: ToolDef[] = [
     parameters: { type: "object", properties: { responsavel: str("Nome do usuário ou da equipe (opcional)") } },
   },
   {
+    name: "buscar_notas",
+    description:
+      "Lê as NOTAS dos cartões: acha os cartões com notas que contêm o texto (todas as palavras, sem diferenciar acento/maiúscula) e devolve, por cartão, " +
+      "funil, etapa, situação, organização, valor, campos personalizados (ex.: Processo SGD, Turmas), as notas encontradas (texto completo) e as outras notas do cartão como contexto. " +
+      "Quando a nota tem um 'Mapa de apuração', vem também 'mapaApuracao' já lido (posição, empresa, valor, vencedor) e 'suaPosicao'. " +
+      "Use para análises sobre o conteúdo das notas: resultados de licitação, quem venceu, quantas vezes uma empresa ficou em 1º, resumos e planilhas por processo. " +
+      "Para contagens, use 'primeirosLugares' (quantas vezes cada empresa ficou em 1º, em todos os cartões encontrados) e 'mapaApuracao'; não estime. 'total' é o número de cartões encontrados; se 'mostrando' for menor, avise que a lista foi cortada.",
+    parameters: {
+      type: "object",
+      properties: {
+        texto: str("Palavras que a nota precisa ter, ex.: 'mapa de apuração'"),
+        funil: str("Nome (ou parte) do funil (opcional)"),
+        responsavel: str("Nome do usuário ou da equipe (opcional)"),
+        status: str("Situação do cartão; padrão: all", { enum: ["open", "won", "lost", "all"] }),
+        outrasNotas: { type: "boolean", description: "Trazer também as demais notas do cartão como contexto (padrão true)" },
+        limite: { type: "integer", description: "Máximo de cartões (1 a 80; padrão 60)" },
+      },
+      required: ["texto"],
+    },
+  },
+  {
     name: "tickets_chatwoot",
     description:
       "Tickets de ativação abertos no Chatwoot pelos cartões (botão Ativação Chatwoot): quantos cartões têm ticket, quantos tickets, ativos e cancelados, " +

@@ -49,6 +49,15 @@ export const rpcExecutor: ToolExecutor = async (name, a) => {
     case "pendencias_financeiras":
       await syncAllFinance();
       return call("copilot.financeAlerts", { responsavel: str(a.responsavel) });
+    case "buscar_notas":
+      return call("copilot.notes", {
+        texto: String(a.texto ?? ""),
+        funil: str(a.funil),
+        responsavel: str(a.responsavel),
+        status: (["open", "won", "lost", "all"] as const).find((s) => s === a.status),
+        outrasNotas: typeof a.outrasNotas === "boolean" ? a.outrasNotas : undefined,
+        limite: num(a.limite),
+      });
     case "tickets_chatwoot":
       return call("copilot.chatwootTickets", {
         situacao: (["ativos", "cancelados", "todos"] as const).find((x) => x === a.situacao),
