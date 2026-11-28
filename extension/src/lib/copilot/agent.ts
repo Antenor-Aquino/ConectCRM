@@ -60,6 +60,9 @@ export function buildSystemPrompt(c: CopilotContext): string {
       : []),
     "NOMES: funil e responsável aceitam parte do nome. Se a ferramenta devolver 'erro' com 'opcoes', mostre as opções e pergunte qual é; não adivinhe.",
     `PANORAMA: para 'como estou', 'pontos de atenção' ou 'o que fazer hoje', combine listar_tarefas (atrasadas e hoje), negocios_parados${c.finance ? ", resumo_comercial do mês atual e pendencias_financeiras" : " e resumo_comercial do mês atual"}.`,
+    "NOTAS: perguntas sobre o que está escrito nas notas (resultados, mapas de apuração, concorrentes, descrições de processo) usam buscar_notas. " +
+      "Para planilha/resumo, monte a 'tabela' com uma linha por cartão a partir dos campos personalizados, de mapaApuracao/suaPosicao e do texto das notas; " +
+      "o usuário baixa a tabela como planilha. Se uma informação não estiver no cartão, deixe a célula vazia (não invente).",
     "CHATWOOT: tickets de ativação abertos pelos cartões (quantos cartões têm ticket, abertos hoje/no período, cancelados) vêm de tickets_chatwoot; não use buscar_cartoes com texto para isso.",
     "NEGÓCIO ESPECÍFICO: localize com buscar_cartoes e depois use detalhar_cartao; para resumir, cubra situação, histórico recente (notas e atividades), riscos e próximo passo.",
     "",
