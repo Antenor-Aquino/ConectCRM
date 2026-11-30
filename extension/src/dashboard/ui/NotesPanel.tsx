@@ -16,6 +16,7 @@ import { FileTypeIcon } from "../documents/docUi";
 import { LinkedText } from "./LinkedText";
 import { useDraft } from "./unsaved";
 import { AudioNoteButton } from "./AudioNoteButton";
+import type { VoiceActivity } from "../../lib/voiceActivity";
 
 type NoteDoc = Note["documents"][number];
 /** Imagem no editor: nova (arquivo colado) ou já guardada no GED (docId). */
@@ -102,7 +103,10 @@ export function NoteEditor({
   draftLabel,
   controlRef,
   allowFiles = false,
+  onVoiceActivity,
 }: {
+  /** Pedido de atividade dito no áudio: quem está em volta abre a tela da atividade preenchida. */
+  onVoiceActivity?: (activity: VoiceActivity) => void;
   /** Permite anexar arquivos (vão para os Documentos/GED e ficam ligados à nota). */
   allowFiles?: boolean;
   /** Quem está em volta pode saber se há algo digitado e salvar de fora (ex.: botão ✓ do To Do). */
@@ -138,7 +142,7 @@ export function NoteEditor({
   });
   const [body, setBody] = useState(startBody);
   /** Último áudio ditado (pode ir para os Documentos junto com a nota). */
-  const [dictated, setDictated] = useState<{ audio: File; polished: boolean; raw: string; kept: boolean } | null>(null);
+  const [dictated, setDictated] = useState<{ audio: File; polished: boolean; raw: string; kept: boolean; activity: VoiceActivity | null } | null>(null);
   /** Texto ditado entra onde está o cursor (ou no fim), separado por linha em branco. */
   const insertDictation = (text: string) => {
     const el = textRef.current;
@@ -345,6 +349,11 @@ export function NoteEditor({
               Incluir a transcrição original
             </button>
           )}
+          {dictated.activity && onVoiceActivity && (
+            <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => onVoiceActivity(dictated.activity!)} data-note-voice-activity>
+              Abrir a atividade pedida no áudio
+            </button>
+          )}
           {allowFiles && !dictated.kept && (
             <button
               type="button"
@@ -365,9 +374,11 @@ export function NoteEditor({
         <span className="flex items-center gap-3 text-theme-xs text-gray-400">
           <AudioNoteButton
             onError={setError}
+            detectActivity={!!onVoiceActivity}
             onText={(text, audio, info) => {
               insertDictation(text);
-              setDictated({ audio, polished: info.polished, raw: info.raw, kept: false });
+              setDictated({ audio, polished: info.polished, raw: info.raw, kept: false, activity: info.activity });
+              if (info.activity) onVoiceActivity?.(info.activity);
             }}
           />
           {allowFiles && (
@@ -412,7 +423,10 @@ export function NotesPanel({
   entityId,
   onChanged,
   highlightId,
+  onVoiceActivity,
 }: {
+  /** Pedido de atividade dito no áudio da nota. */
+  onVoiceActivity?: (activity: VoiceActivity) => void;
   entityType: NoteEntity;
   entityId: string;
   onChanged?: () => void;
@@ -446,6 +460,7 @@ export function NotesPanel({
         entityType={entityType}
         entityId={entityId}
         allowFiles
+        onVoiceActivity={onVoiceActivity}
         saveLabel="Salvar nota"
         onSave={async (body, imageIds) => {
           await call("notes.add", { entityType, entityId, body, documentIds: imageIds });
