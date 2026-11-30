@@ -118,7 +118,11 @@ describe("Radar Caixa Escolar MG", () => {
     // De novo (ou um status "anterior" vindo atrasado): nada muda, nota não repete.
     expect(syncRadar(db, ctx, cfg, [op({ statusPortal: "ENVI", foraDaListagem: true, meuValor: 887, apuracao: mapa })])).toMatchObject({ updated: 0 });
     expect(getCardRow(db, card.id)).toMatchObject({ stage_id: st["Ganhos MG"], status: "pending" });
-    expect(listNotes(db, "deal", card.id)).toHaveLength(4); // 3 do orçamento + mapa, sem repetir
+    // 3 do orçamento + status (Nova, Nova → Enviada, Enviada → Aprovada) + mapa, sem repetir.
+    expect(listNotes(db, "deal", card.id)).toHaveLength(7);
+    expect(listNotes(db, "deal", card.id).filter((n) => n.body.startsWith("Status no portal")).map((n) => n.body.split(": ").slice(1).join(": ").replace(/ em .*/, ""))).toEqual(
+      expect.arrayContaining(["Nova → Enviada", "Enviada → Aprovada"]),
+    );
   });
 
   it("recusada e cancelada ficam Pendente, com o motivo na nota do resultado", async () => {
@@ -179,7 +183,7 @@ describe("Radar Caixa Escolar MG", () => {
     const { db, ctx, cfg, dealOf, fSgd, fTur, tagMG } = await setup();
     syncRadar(db, ctx, cfg, [op()]);
     const id = dealOf(401)!;
-    const notas = listNotes(db, "deal", id).map((n) => n.body);
+    const notas = listNotes(db, "deal", id).map((n) => n.body).filter((b) => !b.startsWith("Status no portal"));
     expect(notas).toHaveLength(3);
     expect(notas.find((b) => b.startsWith("Descrição do processo"))).toContain("Software de grade horária escolar");
     expect(notas.find((b) => b.startsWith("Garantia exigida"))).toContain("Suporte técnico por 12 meses");
@@ -193,7 +197,7 @@ describe("Radar Caixa Escolar MG", () => {
     expect(tags.map((t) => t.name).sort()).toEqual(["MG", "Pública"]);
     expect(tags.find((t) => t.name === "MG")!.id).toBe(tagMG); // usa a etiqueta que já existe
     syncRadar(db, ctx, cfg, [op()]);
-    expect(listNotes(db, "deal", id)).toHaveLength(3); // não repete
+    expect(listNotes(db, "deal", id)).toHaveLength(4); // 3 + status "Nova"; não repete
   });
 
   it("cartões importados antes recebem notas, campos e etiquetas uma vez, sem apagar o que o usuário preencheu", async () => {
@@ -282,7 +286,8 @@ describe("Radar Caixa Escolar MG", () => {
 
   it("cartões que o Radar fechou antes da 0.2.160 voltam para Pendente; fechado à mão fica", async () => {
     const { db, ctx, cfg, dealOf } = await setup();
-    syncRadar(db, ctx, cfg, [op({ id: 1 }), op({ id: 2 }), op({ id: 3 })]);
+    const ops = (n: number) => op({ id: n, pedido: `202623000${n}` });
+    syncRadar(db, ctx, cfg, [ops(1), ops(2), ops(3)]);
     // Simula a versão anterior: marcador sem "p", estado de resultado e o cartão fechado.
     const antigo = (id: number, e: string) => {
       const r = one<{ id: string; source_updated_at: string }>(db, "SELECT id, source_updated_at FROM external_ref WHERE provider = 'radar' AND entity_type = 'deal' AND external_id = ?", String(id))!;
@@ -296,14 +301,14 @@ describe("Radar Caixa Escolar MG", () => {
     setCardStatus(db, ctx, dealOf(3)!, { status: "won" }); // à mão, bem antes do resultado chegar
     db.exec(`UPDATE change_log SET at = '2026-01-01T00:00:00.000Z' WHERE table_name = 'deal' AND row_id = '${dealOf(3)!}' AND changes LIKE '%"status"%'`);
     antigo(3, "ganha");
-    const r = syncRadar(db, ctx, cfg, [op({ id: 1 }), op({ id: 2 }), op({ id: 3 })]);
+    const r = syncRadar(db, ctx, cfg, [ops(1), ops(2), ops(3)]);
     expect(r.convertidos).toBe(2);
     expect(getCardRow(db, dealOf(1)!)).toMatchObject({ status: "pending", closed_at: null });
     expect(getCardRow(db, dealOf(2)!)).toMatchObject({ status: "pending", loss_note: null });
     expect(getCardRow(db, dealOf(3)!)!.status).toBe("won");
     // Uma vez só: se o usuário decidir ganho, a leitura seguinte não volta para Pendente.
     setCardStatus(db, ctx, dealOf(1)!, { status: "won" });
-    expect(syncRadar(db, ctx, cfg, [op({ id: 1 })]).convertidos).toBe(0);
+    expect(syncRadar(db, ctx, cfg, [ops(1)]).convertidos).toBe(0);
     expect(getCardRow(db, dealOf(1)!)!.status).toBe("won");
   });
 
@@ -356,5 +361,55 @@ describe("Radar Caixa Escolar MG", () => {
     // O Radar continua acompanhando o cartão juntado.
     syncRadar(db, ctx, cfg, [op({ id: 2, escola: "EE VISCONDE DE ARANTES", pedido: "2026230002", statusPortal: "RECU", foraDaListagem: true })]);
     expect(getCardRow(db, meu2)!.status).toBe("pending");
+  });
+
+  it("outro orçamento do mesmo pedido segue no mesmo cartão; duplicados já criados aparecem para juntar", async () => {
+    const { db, ctx, cfg, dealOf } = await setup();
+    syncRadar(db, ctx, cfg, [op({ id: 412760, pedido: "2027075729" })]);
+    const r = syncRadar(db, ctx, cfg, [op({ id: 412760, pedido: "2027075729" }), op({ id: 412999, pedido: "2027075729", valorEstimado: 12 })]);
+    expect(r.created).toBe(0);
+    expect(dealOf(412999)).toBe(dealOf(412760));
+    expect(listNotes(db, "deal", dealOf(412760)!).some((n) => n.body.startsWith("Outro orçamento do mesmo pedido (2027075729) no portal: nº 412999"))).toBe(true);
+
+    // Duplicado criado antes da correção: dois cartões do Radar com o mesmo pedido.
+    const b = await setup();
+    syncRadar(b.db, b.ctx, b.cfg, [op({ id: 1, pedido: "2027075729" })]);
+    const velho = b.dealOf(1)!;
+    const novo = createCard(b.db, b.ctx, { pipelineId: b.pid, title: "EE DR ANTONIO BATISTA DO NASCIMENTO — Pedido 2027075729" });
+    b.db.exec(`INSERT INTO external_ref (id, workspace_id, provider, entity_type, external_id, local_id, source_updated_at, imported_at, created_at, updated_at)
+      SELECT 'x2', workspace_id, 'radar', 'deal', '2', '${novo}', '{"e":"entrada","p":1,"d":1,"x":1,"l":1,"q":1,"h":1}', imported_at, created_at, updated_at FROM external_ref WHERE external_id = '1'`);
+    const dups = radarDuplicados(b.db);
+    expect(dups).toMatchObject([{ dealId: novo, mesmoPedido: true, cartoes: [{ id: velho }] }]);
+    radarResolverDuplicado(b.db, b.ctx, novo, { juntarEm: velho });
+    expect(b.dealOf(2)).toBe(velho);
+    expect(radarDuplicados(b.db)).toEqual([]);
+  });
+
+  it("cada mudança de status do portal vira uma nota com a data; cartões anteriores recebem o histórico uma vez", async () => {
+    const { db, ctx, cfg, dealOf } = await setup();
+    syncRadar(db, ctx, cfg, [op()]);
+    const id = dealOf(401)!;
+    const status = () => listNotes(db, "deal", id).map((n) => n.body).filter((b) => b.startsWith("Status no portal")).reverse();
+    expect(status()).toEqual(["Status no portal (pedido 2026230001):\nNova — encontrado pelo Radar em 20/11/2026 às 10:00"]);
+    syncRadar(db, ctx, cfg, [op({ statusPortal: "ENVI", statusPortalEm: "2026-11-30T09:56:00", foraDaListagem: true, meuValor: 887 })]);
+    syncRadar(db, ctx, cfg, [op({ statusPortal: "RECU", statusPortalEm: "2026-12-01T10:00:00", foraDaListagem: true, meuValor: 887 })]);
+    expect(status().slice(1)).toEqual([
+      "Status no portal (pedido 2026230001): Nova → Enviada em 30/11/2026 às 09:56",
+      "Status no portal (pedido 2026230001): Enviada → Recusada em 01/12/2026 às 10:00",
+    ]);
+    syncRadar(db, ctx, cfg, [op({ statusPortal: "RECU", statusPortalEm: "2026-12-01T10:00:00", foraDaListagem: true, meuValor: 887 })]);
+    expect(status()).toHaveLength(3); // não repete
+
+    // Cartão de antes da 0.2.168 (sem o marcador "h"), já recusado: histórico com o que o Radar tem.
+    const r = one<{ id: string; source_updated_at: string }>(db, "SELECT id, source_updated_at FROM external_ref WHERE provider = 'radar' AND external_id = '401'")!;
+    const { h: _h, ...m } = JSON.parse(r.source_updated_at) as Record<string, unknown>;
+    updateRow(db, ctx, "external_ref", r.id, { source_updated_at: JSON.stringify(m) });
+    syncRadar(db, ctx, cfg, [op({ statusPortal: "RECU", statusPortalEm: "2026-12-01T10:00:00", foraDaListagem: true, meuValor: 887 })]);
+    expect(status().at(-1)).toBe(
+      "Status no portal (pedido 2026230001) — histórico até agora; daqui em diante cada mudança entra numa nota:\n" +
+        "Nova — encontrado pelo Radar em 20/11/2026 às 10:00\nNova → Enviada (data não registrada)\nEnviada → Recusada em 01/12/2026 às 10:00",
+    );
+    syncRadar(db, ctx, cfg, [op({ statusPortal: "RECU", statusPortalEm: "2026-12-01T10:00:00", foraDaListagem: true, meuValor: 887 })]);
+    expect(status()).toHaveLength(4); // uma vez só
   });
 });

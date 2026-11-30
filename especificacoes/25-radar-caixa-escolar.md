@@ -1,4 +1,4 @@
-# 25 — Integração com o Radar Caixa Escolar MG (0.2.157; notas, campos e etiquetas na 0.2.158; nota do resultado na 0.2.159; Pendente na 0.2.160; parecidos e conversão na 0.2.161; motivos na 0.2.162; duplicados na 0.2.163; link na nota e enviada Pendente na 0.2.164)
+# 25 — Integração com o Radar Caixa Escolar MG (0.2.157; notas, campos e etiquetas na 0.2.158; nota do resultado na 0.2.159; Pendente na 0.2.160; parecidos e conversão na 0.2.161; motivos na 0.2.162; duplicados na 0.2.163; link na nota e enviada Pendente na 0.2.164; mesmo pedido e notas de status na 0.2.168)
 
 ## Objetivo
 O **Radar Caixa Escolar MG** é um robô local (Python, repositório
@@ -120,6 +120,19 @@ até o resultado, sem digitar nada.
   gravada no mesmo instante que o vínculo do Radar) e, no perdido, pelo motivo
   que o Radar escrevia ("Recusada no portal…", "Cancelado no portal…").
   Cartão fechado à mão fica como está.
+- **Mesmo pedido, outro orçamento** (0.2.168): o portal pode publicar mais de
+  um orçamento (idBudget) para o mesmo pedido. O orçamento novo de um pedido que
+  já tem cartão do Radar (título "— Pedido N") passa a ser acompanhado pelo
+  mesmo cartão (segundo vínculo em `external_ref`) e entra a nota "Outro
+  orçamento do mesmo pedido". Os duplicados criados antes aparecem em
+  "Juntar?" na tela do Radar (o mais novo junta no mais antigo; marcador `s`).
+- **Notas de status** (0.2.168): cada mudança de status do portal vira uma nota
+  "Status no portal (pedido N): Nova → Enviada em 30/11/2026 às 09:56", com a
+  data do status no portal (`statusPortalEm`; sem ela, a hora da leitura). O
+  cartão novo recebe a nota "Nova — encontrado pelo Radar em …" (e a mudança,
+  se já chegou com status). Os cartões anteriores recebem, uma vez, o
+  histórico que o Radar tem: quando foi encontrado e a data do status atual
+  (as datas intermediárias não existiam; marcador `h`).
 - **Mão do usuário vale mais**: cartão já ganho ou perdido à mão não tem o
   status mudado; cartão movido para outro funil não é movido de etapa; cartão
   excluído não volta.

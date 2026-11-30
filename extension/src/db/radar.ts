@@ -121,6 +121,10 @@ interface RadarAplicado {
   l?: number;
   /** 0.2.164: já conferido se o cartão com proposta enviada devia estar Pendente. */
   q?: number;
+  /** 0.2.168: nota com o histórico de status do portal já registrada nos cartões anteriores. */
+  h?: number;
+  /** 0.2.168: já conferido se outro cartão do Radar tem o mesmo pedido (ou o usuário decidiu). */
+  s?: number;
 }
 
 /** Versão do pacote "notas + campos + etiquetas"; cartões com x menor recebem uma vez. */
@@ -277,6 +281,37 @@ const dataHora = (iso: string | null | undefined) => {
 };
 
 const limpo = (t: string | null | undefined) => (t ?? "").trim();
+
+/** "30/11/2026 às 09:56" (ou null sem data válida). */
+export function radarDataAs(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleString("pt-BR", o);
+  return `${f({ day: "2-digit", month: "2-digit", year: "numeric" })} às ${f({ hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** Nome do status como no Radar/portal. */
+export const RADAR_STATUS_NOME: Record<RadarEstado, string> = { entrada: "Nova", enviada: "Enviada", ganha: "Aprovada", perdida: "Recusada", cancelada: "Cancelada" };
+
+/** Nota de mudança de status do portal: "Status no portal: Nova → Enviada em 30/11/2026 às 09:56". */
+export function radarNotaStatus(o: Pick<RadarOportunidade, "pedido" | "id">, de: RadarEstado, para: RadarEstado, em: string | null | undefined): string {
+  const quando = radarDataAs(em);
+  return `Status no portal (pedido ${o.pedido ?? o.id}): ${RADAR_STATUS_NOME[de]} → ${RADAR_STATUS_NOME[para]}${quando ? ` em ${quando}` : " (data não informada pelo portal)"}`;
+}
+
+/** Cartões anteriores (uma vez): o histórico de status que existe no Radar (quando foi encontrado e a data do status atual). */
+export function radarNotaHistorico(o: RadarOportunidade, e: RadarEstado, novo = false): string {
+  const l = [novo ? `Status no portal (pedido ${o.pedido ?? o.id}):` : `Status no portal (pedido ${o.pedido ?? o.id}) — histórico até agora; daqui em diante cada mudança entra numa nota:`];
+  const achado = radarDataAs(o.encontradoEm);
+  l.push(`Nova${achado ? ` — encontrado pelo Radar em ${achado}` : " — data não registrada"}`);
+  const atual = radarDataAs(o.statusPortalEm);
+  const em = atual ? ` em ${atual}` : " (data não informada pelo portal)";
+  if (e === "enviada") l.push(`Nova → Enviada${em}`);
+  else if (e === "cancelada" && !((o.meuValor ?? 0) > 0)) l.push(`Nova → Cancelada${em}`);
+  else if (e !== "entrada") l.push("Nova → Enviada (data não registrada)", `Enviada → ${RADAR_STATUS_NOME[e]}${em}`);
+  return l.join("\n");
+}
 
 /** Um texto por item; com mais de um item, numera. Vazio se nenhum item tem o campo. */
 function porItem(o: RadarOportunidade, campo: "descricao" | "garantia"): string {
@@ -451,6 +486,23 @@ const PENDENTE: Record<RadarEstado, boolean> = { entrada: false, enviada: true, 
 const ITEM_KIND: Record<RadarEstado, RadarSyncItem["kind"] | null> = { entrada: null, enviada: "sent", ganha: "won", perdida: "lost", cancelada: "canceled" };
 
 
+/** Cartão do Radar (não excluído) de outro orçamento com o mesmo nº de pedido. */
+export function radarCartaoDoPedido(db: DatabaseSync, pedido: string | null | undefined, exceto?: string): string | null {
+  const p = (pedido ?? "").trim();
+  if (p.length < 4) return null;
+  return (
+    one<{ id: string }>(
+      db,
+      `SELECT d.id FROM external_ref x JOIN deal d ON d.id = x.local_id AND d.deleted_at IS NULL
+       WHERE x.provider = ? AND x.entity_type = 'deal' AND x.deleted_at IS NULL AND d.title LIKE ? AND d.id <> ?
+       ORDER BY d.created_at LIMIT 1`,
+      RADAR_PROVIDER,
+      `% — Pedido ${p}`,
+      exceto ?? "",
+    )?.id ?? null
+  );
+}
+
 /** Cartões que não vieram do Radar com nome parecido com a escola (ou com o nº do pedido no título). */
 export function radarCartoesParecidos(db: DatabaseSync, o: Pick<RadarOportunidade, "escola" | "pedido">): RadarParecido["cartoes"] {
   const rows = many<{ id: string; title: string; funil: string; etapa: string; status: string }>(
@@ -564,6 +616,15 @@ export function syncRadar(db: DatabaseSync, ctx: DbContext, cfg: RadarSyncConfig
             fora(motivo);
             return;
           }
+          // Outro orçamento do mesmo pedido (o portal pode ter mais de um): segue no cartão que já existe.
+          const irmao = radarCartaoDoPedido(db, o.pedido);
+          if (irmao) {
+            link(db, ctx, "deal", extId, irmao, JSON.stringify({ e: "entrada", p: 1, d: 1, x: EXTRAS_VERSAO, l: 1, q: 1, h: 1, s: 1 } satisfies RadarAplicado));
+            addNote(db, ctx, "deal", irmao, `Outro orçamento do mesmo pedido (${o.pedido}) no portal: nº ${o.id}${o.link ? `\n${o.link}` : ""}`);
+            r = ref(db, "deal", extId);
+          }
+        }
+        if (!r) {
           const orgId = organizacaoDaEscola(db, ctx, o);
           const stageId = stageDoFunil(db, cfg.pipelineId, e === "entrada" ? cfg.stageEntrada : (cfg.stageEnviada ?? cfg.stageEntrada)) ?? undefined;
           const dealId = createCard(db, ctx, {
@@ -577,7 +638,7 @@ export function syncRadar(db: DatabaseSync, ctx: DbContext, cfg: RadarSyncConfig
             origin: RADAR_ORIGIN,
           });
           // Criado agora: já passou pela pergunta de parecidos (ou não havia).
-          const aplicado: RadarAplicado = { e: "entrada", v: o.meuValor ?? null, p: 1, d: 1, l: 1, q: 1 };
+          const aplicado: RadarAplicado = { e: "entrada", v: o.meuValor ?? null, p: 1, d: 1, l: 1, q: 1, h: 1, s: 1 };
           if (e === "entrada" && o.prazoEnvio && new Date(o.prazoEnvio).getTime() > Date.now())
             aplicado.a = createActivity(db, ctx, {
               title: `Enviar proposta no portal — pedido ${o.pedido ?? o.id}`,
@@ -589,6 +650,8 @@ ${o.link}` : ""}`,
             });
           aplicarExtras(db, ctx, dealId, o);
           aplicado.x = EXTRAS_VERSAO;
+          // Histórico de status: chegou já com status no portal → a mudança com a data do portal.
+          addNote(db, ctx, "deal", dealId, radarNotaHistorico(o, e, true));
           if (e !== "entrada") aplicarEstado(db, ctx, cfg, dealId, o, e);
           aplicado.e = e;
           const nota = radarNotaResultado(o, e);
@@ -631,8 +694,15 @@ ${o.link}` : ""}`,
           depois.q = 1;
           mudou = true;
         }
+        if (!antes.h) {
+          // 0.2.168: cartões anteriores recebem uma vez o histórico de status que o Radar tem.
+          addNote(db, ctx, "deal", r.local_id, radarNotaHistorico(o, RANK[e] > RANK[antes.e] ? antes.e : e));
+          depois.h = 1;
+          mudou = true;
+        }
         let notaFeita = false;
         if (RANK[e] > RANK[antes.e]) {
+          addNote(db, ctx, "deal", r.local_id, radarNotaStatus(o, antes.e, e, o.statusPortalEm ?? new Date().toISOString()));
           aplicarEstado(db, ctx, cfg, r.local_id, o, e);
           // Saiu o resultado (aprovada, recusada ou cancelada): nota nova com o resumo da apuração.
           const notaRes = RESULTADO[e] ? radarNotaResultado(o, e) : null;
@@ -679,27 +749,50 @@ export interface RadarDuplicado {
   funil: string;
   etapa: string;
   status: string;
+  /** 0.2.168: o outro cartão também veio do Radar, com o mesmo nº de pedido. */
+  mesmoPedido?: boolean;
   cartoes: RadarParecido["cartoes"];
 }
 
 /** Cartões criados pelo Radar com cartão parecido feito à mão (ainda sem decisão do usuário). */
 export function radarDuplicados(db: DatabaseSync): RadarDuplicado[] {
-  const rows = many<{ local_id: string; source_updated_at: string | null; title: string; funil: string; etapa: string; status: string }>(
+  const rows = many<{ local_id: string; source_updated_at: string | null; title: string; funil: string; etapa: string; status: string; created_at: string }>(
     db,
-    `SELECT x.local_id, x.source_updated_at, d.title, p.name AS funil, s.name AS etapa, d.status FROM external_ref x
+    `SELECT x.local_id, x.source_updated_at, d.title, p.name AS funil, s.name AS etapa, d.status, d.created_at FROM external_ref x
      JOIN deal d ON d.id = x.local_id AND d.deleted_at IS NULL
      JOIN pipeline p ON p.id = d.pipeline_id JOIN stage s ON s.id = d.stage_id
      WHERE x.provider = ? AND x.entity_type = 'deal' AND x.deleted_at IS NULL ORDER BY d.title`,
     RADAR_PROVIDER,
   );
   const out: RadarDuplicado[] = [];
+  const vistos = new Set<string>();
   for (const r of rows) {
+    // Um cartão pode ter mais de um vínculo (orçamentos do mesmo pedido): confere uma vez.
+    if (vistos.has(r.local_id)) continue;
+    vistos.add(r.local_id);
+    let ap: RadarAplicado = { e: "entrada" };
     try {
-      if ((JSON.parse(r.source_updated_at ?? "{}") as RadarAplicado).d) continue;
+      ap = JSON.parse(r.source_updated_at ?? "{}") as RadarAplicado;
     } catch {
       /* marcador antigo: confere */
     }
     const m = /^(.*?) — Pedido (\S+)$/.exec(r.title);
+    // 0.2.168: outro cartão do Radar, criado antes, com o mesmo pedido (outro orçamento do mesmo pedido).
+    if (!ap.s && m) {
+      const irmao = radarCartaoDoPedido(db, m[2], r.local_id);
+      const alvo = irmao
+        ? one<{ id: string; title: string; funil: string; etapa: string; status: string; created_at: string }>(
+            db,
+            "SELECT d.id, d.title, p.name AS funil, s.name AS etapa, d.status, d.created_at FROM deal d JOIN pipeline p ON p.id = d.pipeline_id JOIN stage s ON s.id = d.stage_id WHERE d.id = ?",
+            irmao,
+          )
+        : undefined;
+      if (alvo && alvo.created_at <= r.created_at) {
+        out.push({ dealId: r.local_id, titulo: r.title, funil: r.funil, etapa: r.etapa, status: r.status, mesmoPedido: true, cartoes: [{ id: alvo.id, titulo: alvo.title, funil: alvo.funil, etapa: alvo.etapa, status: alvo.status, score: 100 }] });
+        continue;
+      }
+    }
+    if (ap.d) continue;
     const cartoes = radarCartoesParecidos(db, { escola: m ? m[1]! : r.title, pedido: m ? m[2]! : null });
     if (cartoes.length) out.push({ dealId: r.local_id, titulo: r.title, funil: r.funil, etapa: r.etapa, status: r.status, cartoes });
   }
@@ -730,7 +823,7 @@ export function radarResolverDuplicado(db: DatabaseSync, ctx: DbContext, dealId:
       } catch {
         m = { e: "entrada" };
       }
-      updateRow(db, ctx, "external_ref", x.id, { source_updated_at: JSON.stringify({ ...m, d: 1 }) });
+      updateRow(db, ctx, "external_ref", x.id, { source_updated_at: JSON.stringify({ ...m, d: 1, s: 1 }) });
     }
   });
 }
