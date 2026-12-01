@@ -96,6 +96,15 @@ export function CopilotPanel({
   const recorder = useRef<MediaRecorder | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** Caixa da pergunta: cresce com o texto (quebra de linha automática) até ~8 linhas, depois rola. */
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    el.style.overflowY = el.scrollHeight > 200 ? "auto" : "hidden";
+  }, [input]);
   const [attached, setAttached] = useState<File[]>([]);
   const [docStep, setDocStep] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -371,7 +380,7 @@ export function CopilotPanel({
           </div>
         )}
         <form
-          className="flex items-center gap-2 border-t border-gray-200 px-5 py-4 dark:border-gray-800"
+          className="flex items-end gap-2 border-t border-gray-200 px-5 py-4 dark:border-gray-800"
           onSubmit={(e) => {
             e.preventDefault();
             void ask(input);
@@ -398,9 +407,19 @@ export function CopilotPanel({
           >
             <Paperclip size={16} />
           </button>
-          <input
+          <textarea
+            ref={box}
+            rows={1}
+            data-copilot-input
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter envia; Shift+Enter quebra a linha.
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             onPaste={(e) => {
               if (e.clipboardData.files.length) {
                 e.preventDefault();
@@ -409,7 +428,8 @@ export function CopilotPanel({
             }}
             disabled={!configured || busy || recording}
             placeholder={attached.length ? "Instrução opcional (ex.: no funil Licitações)…" : cardId ? "Pergunte sobre este negócio ou qualquer outra coisa…" : "Pergunte ao Copiloto…"}
-            className="h-11 flex-1 rounded-full border border-gray-300 bg-white px-4 text-theme-sm text-gray-800 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            title="Enter envia · Shift+Enter quebra a linha"
+            className="min-h-11 flex-1 resize-none overflow-hidden rounded-3xl border border-gray-300 bg-white px-4 py-[11px] text-theme-sm leading-5 text-gray-800 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           />
           {canTalk &&
             (recording ? (
