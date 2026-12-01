@@ -10,6 +10,9 @@ vi.mock("../src/lib/documentFiles", () => ({ createDocumentsFrom: vi.fn(), fetch
 
 import { AnnotationsView } from "../src/dashboard/annotations/AnnotationsView";
 
+// Botão "Gravar áudio" lê a configuração da IA no chrome.storage.
+(globalThis as unknown as { chrome: unknown }).chrome = { storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {}, removeListener() {} } } };
+
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
 const q = (sel: string) => document.querySelector(sel) as HTMLElement;
 const qa = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
@@ -95,5 +98,43 @@ describe("Anotações (tela)", () => {
     fireEvent.click(q('[data-annotation-side="PowerCubus"]'));
     await settle();
     expect(qa("[data-annotation]").map((e) => e.dataset.annotation)).toEqual(["Wagner Interelos - ligar"]);
+  });
+
+  it("fase 2: lembrete pelo atalho, chip no cartão e mandar a lista para o To Do", async () => {
+    render(<AnnotationsView />);
+    await settle();
+    fireEvent.click(screen.getByText("Pendências ClaudiaCRM"));
+    await settle();
+    fireEvent.click(q("[data-annotation-modal] [data-annotation-remind-btn]"));
+    fireEvent.click(q('[data-annotation-reminder-whatsapp]'));
+    fireEvent.click(screen.getByText(/^Amanhã · 08:00$/));
+    expect(q("[data-annotation-modal] [data-annotation-remind-chip]").textContent).toMatch(/Amanhã, 08:00 · WhatsApp/);
+    fireEvent.click(q("[data-annotation-modal] [data-annotation-close]"));
+    await settle();
+    const saved = mock.list.find((a) => a.id === "a2")!;
+    expect(new Date(saved.remind_at!).getHours()).toBe(8);
+    expect(saved.remind_whatsapp).toBe(1);
+    expect(q('[data-annotation="Pendências ClaudiaCRM"] [data-annotation-card-chips]').textContent).toContain("Amanhã, 08:00");
+    // Mandar os itens abertos para o To Do (um por item).
+    fireEvent.click(screen.getByText("Pendências ClaudiaCRM"));
+    await settle();
+    fireEvent.click(q('[data-annotation-modal] [title="Mais"]'));
+    fireEvent.click(screen.getByText("Mandar itens para o To Do"));
+    await settle();
+    expect(mock.calls.filter((c) => c.method === "todo.taskCreate").map((c) => (c.params as { title: string }).title)).toEqual(["Contrato"]);
+    expect(q("[data-annotation-notice]").textContent).toContain("1 tarefa criada no To Do");
+  });
+
+  it("fase 2: na aba do cartão, a nota nova já nasce ligada ao cartão", async () => {
+    render(<AnnotationsView embedded={{ dealId: "c9", dealTitle: "Colégio Sagrado", pipelineId: "p1" }} />);
+    await settle();
+    expect(q("[data-annotations-empty]").textContent).toContain("ligadas a este cartão");
+    fireEvent.click(q("[data-annotation-new]"));
+    expect(q('[data-annotation-link-chip="deal"]').textContent).toContain("Colégio Sagrado");
+    fireEvent.change(q("[data-annotation-body]"), { target: { value: "Ligar para o Fábio" } });
+    fireEvent.click(q("[data-annotation-close]"));
+    await settle();
+    expect(mock.list.find((a) => a.body === "Ligar para o Fábio")).toMatchObject({ deal_id: "c9" });
+    expect(qa("[data-annotation]")).toHaveLength(1);
   });
 });

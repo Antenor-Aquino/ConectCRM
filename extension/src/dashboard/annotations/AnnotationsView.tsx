@@ -3,8 +3,8 @@
 // "Criar uma nota…", Fixadas e Outras em mosaico (ou lista), com arrastar e
 // soltar para mudar a ordem. Clicar numa anotação abre a edição.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, ArchiveRestore, CheckSquare, Copy, ImagePlus, LayoutGrid, Lightbulb, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Rows3, Search, Tag, Trash2, X } from "lucide-react";
-import { TaButton, TaModal, cn } from "@tailadmin";
+import { Archive, ArchiveRestore, Bell, Briefcase, Building2, CheckSquare, Copy, ImagePlus, LayoutGrid, Lightbulb, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Rows3, Search, Tag, Trash2, User, X } from "lucide-react";
+import { TaButton, TaModal, TaSelect, cn } from "@tailadmin";
 import { call } from "../../rpc/client";
 import type { Annotation, AnnotationColor, AnnotationLabel } from "../../db/annotations";
 import { createDocumentsFrom } from "../../lib/documentFiles";
@@ -13,7 +13,11 @@ import { formatDateTime } from "../../lib/format";
 import { DocumentViewer } from "../documents/DocumentViewer";
 import { LinkedText } from "../ui/LinkedText";
 import { Popover } from "../ui/Popover";
-import { AnnotationEditor, draftEmpty, draftInput, draftOf, emptyDraft, MenuItem, ToolButton, type Draft } from "./AnnotationEditor";
+import { AnnotationEditor, draftEmpty, draftInput, draftOf, emptyDraft, linksOf, MenuItem, ToolButton, type Draft } from "./AnnotationEditor";
+import { useDocumentNav } from "../documents/docUi";
+import { TaskModal } from "../tasks/TaskModal";
+import type { Pipeline, Stage } from "../../db/pipelines";
+import { reminderText, type DraftLinks, type LinkType } from "./annotationUi";
 import { AnnotationImageView, colorStyle, ColorPalette, LabelPicker, NOTE_BG } from "./annotationUi";
 
 type View = { kind: "notes" } | { kind: "archive" } | { kind: "label"; id: string };
@@ -42,7 +46,21 @@ async function uploadImages(annotationId: string, files: File[]): Promise<void> 
   await createDocumentsFrom(items, typeId, { type: "annotation", id: annotationId });
 }
 
-export function AnnotationsView() {
+/** Anotação já salva → texto da descrição (texto ou itens abertos da lista). */
+const annotationText = (a: Annotation) => (a.kind === "list" ? a.items.filter((i) => !i.done).map((i) => `- ${i.text}`).join("\n") : (a.body ?? ""));
+
+export function AnnotationsView({
+  openId,
+  onOpened,
+  embedded,
+}: {
+  /** Abrir esta anotação (aviso do lembrete). */
+  openId?: string | null;
+  onOpened?: () => void;
+  /** Aba "Anotações" do cartão: só as ligadas a ele; as novas já nascem ligadas. */
+  embedded?: { dealId: string; dealTitle: string; pipelineId: string };
+} = {}) {
+  const nav = useDocumentNav();
   const [view, setView] = useState<View>({ kind: "notes" });
   const [search, setSearch] = useState("");
   const [layout, setLayout] = useState(readLayout);
@@ -54,19 +72,64 @@ export function AnnotationsView() {
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
+  /** Aberta pelo aviso (pode estar arquivada, fora da lista). */
+  const [opened, setOpened] = useState<Annotation | null>(null);
+  /** Transformar em atividade / To Do / cartão. */
+  const [convert, setConvert] = useState<{ kind: "activity" | "todo" | "card"; a: Annotation } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [l, labs] = await Promise.all([
-      call("annotations.list", {
-        view: view.kind === "archive" ? "archive" : "notes",
-        labelId: view.kind === "label" ? view.id : undefined,
-        search: search.trim() || undefined,
-      }),
+      call(
+        "annotations.list",
+        embedded
+          ? { dealId: embedded.dealId, search: search.trim() || undefined }
+          : {
+              view: view.kind === "archive" ? "archive" : "notes",
+              labelId: view.kind === "label" ? view.id : undefined,
+              search: search.trim() || undefined,
+            },
+      ),
       call("annotations.labels"),
     ]);
     setList(l);
     setLabels(labs);
-  }, [view, search]);
+  }, [view, search, embedded?.dealId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!openId) return;
+    void call("annotations.get", { id: openId }).then((a) => {
+      if (a) {
+        setOpened(a);
+        setEditing(a.id);
+      }
+      onOpened?.();
+    });
+  }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Lista: cada item aberto vira uma tarefa do To Do; texto: uma tarefa. Ligadas ao cartão/contato da anotação. */
+  const sendToTodo = async (a: Annotation) => {
+    const base = { dealId: a.deal_id, personId: a.person_id };
+    try {
+      if (a.kind === "list") {
+        const open = a.items.filter((i) => !i.done);
+        if (!open.length) throw new Error("A lista não tem itens abertos para mandar ao To Do.");
+        for (const i of open) await call("todo.taskCreate", { title: i.text, notes: a.title ? `Da anotação “${a.title}”` : null, ...base });
+        setNotice(`${open.length} ${open.length === 1 ? "tarefa criada" : "tarefas criadas"} no To Do.`);
+      } else {
+        const first = (a.body ?? "").split("\n").find((l) => l.trim()) ?? "";
+        await call("todo.taskCreate", { title: (a.title || first || "Anotação").slice(0, 300), notes: a.title ? a.body : (a.body ?? "").split("\n").slice(1).join("\n") || null, ...base });
+        setNotice("Tarefa criada no To Do.");
+      }
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const openLink = (type: LinkType, l: { id: string; pipelineId?: string | null }) => {
+    if (!nav) return;
+    if (type === "deal" && l.pipelineId) nav.openCard(l.pipelineId, l.id);
+    else if (type === "person") nav.openPerson(l.id);
+    else if (type === "organization") nav.openOrganization(l.id);
+  };
   useEffect(() => {
     const t = setTimeout(() => void load(), search ? 200 : 0);
     return () => clearTimeout(t);
@@ -94,7 +157,7 @@ export function AnnotationsView() {
 
   const pinned = list.filter((a) => a.pinned);
   const others = list.filter((a) => !a.pinned);
-  const canDrag = view.kind === "notes" && !search.trim();
+  const canDrag = !embedded && view.kind === "notes" && !search.trim();
   const dropBefore = (target: Annotation) => {
     if (!drag || drag === target.id) return;
     const from = list.find((a) => a.id === drag);
@@ -105,13 +168,14 @@ export function AnnotationsView() {
     void run(() => call("annotations.reorder", { ids }));
   };
   const title = view.kind === "archive" ? "Arquivo" : view.kind === "label" ? (labels.find((l) => l.id === view.id)?.name ?? "Marcador") : "Notas";
-  const editingNote = list.find((a) => a.id === editing) ?? null;
+  const editingNote = list.find((a) => a.id === editing) ?? (opened?.id === editing ? opened : null);
+  const embeddedLinks: DraftLinks | undefined = embedded ? { deal: { id: embedded.dealId, label: embedded.dealTitle, pipelineId: embedded.pipelineId } } : undefined;
 
   const section = (items: Annotation[], label: string | null) =>
     items.length > 0 && (
       <section className="mb-6">
         {label && <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{label}</p>}
-        <div className={layout === "grid" ? "columns-[240px] gap-4" : "mx-auto max-w-2xl space-y-3"} data-annotation-grid>
+        <div className={layout === "grid" ? (embedded ? "columns-[210px] gap-3" : "columns-[240px] gap-4") : "mx-auto max-w-2xl space-y-3"} data-annotation-grid>
           {items.map((a) => (
             <AnnotationCard
               key={a.id}
@@ -153,6 +217,7 @@ export function AnnotationsView() {
               onCopy={() => void run(() => call("annotations.duplicate", { id: a.id }))}
               onCreateLabel={createLabel}
               onOpenImage={setViewDoc}
+              onOpenLink={openLink}
             />
           ))}
         </div>
@@ -161,6 +226,7 @@ export function AnnotationsView() {
 
   return (
     <div className="flex gap-5" data-annotations>
+      {!embedded && (
       <aside className="w-60 shrink-0 self-start rounded-2xl border border-gray-200 bg-white py-2 shadow-theme-xs dark:border-gray-800 dark:bg-gray-900">
         <SideItem active={view.kind === "notes"} icon={<Lightbulb size={18} />} label="Notas" onClick={() => setView({ kind: "notes" })} />
         {labels.map((l) => (
@@ -170,6 +236,7 @@ export function AnnotationsView() {
         <SideItem active={view.kind === "archive"} icon={<Archive size={18} />} label="Arquivo" onClick={() => setView({ kind: "archive" })} />
         <p className="px-5 pt-2 text-[11px] text-gray-400">Excluídas vão para a Lixeira do CRM.</p>
       </aside>
+      )}
 
       <div className="min-w-0 flex-1">
         <div className="mb-4 flex items-center gap-3">
@@ -205,15 +272,24 @@ export function AnnotationsView() {
           >
             {layout === "grid" ? <Rows3 size={19} /> : <LayoutGrid size={19} />}
           </button>
-          <span className="ml-auto text-theme-sm font-semibold text-gray-800 dark:text-white/90">{title}</span>
+          {!embedded && <span className="ml-auto text-theme-sm font-semibold text-gray-800 dark:text-white/90">{title}</span>}
         </div>
 
         {error && <p className="mb-3 rounded-lg bg-error-50 px-3 py-2 text-theme-sm text-error-700">{error}</p>}
+        {notice && (
+          <p className="mb-3 flex items-center justify-between rounded-lg bg-success-50 px-3 py-2 text-theme-sm text-success-700" data-annotation-notice>
+            {notice}
+            <button type="button" onClick={() => setNotice(null)}>
+              <X size={14} />
+            </button>
+          </p>
+        )}
 
         {view.kind !== "archive" && (
           <Composer
             labels={labels}
             defaultLabelId={view.kind === "label" ? view.id : null}
+            defaultLinks={embeddedLinks}
             onCreateLabel={createLabel}
             onSaved={() => void load()}
             onError={setError}
@@ -222,9 +298,9 @@ export function AnnotationsView() {
 
         {list.length === 0 ? (
           <p className="py-16 text-center text-theme-sm text-gray-400" data-annotations-empty>
-            {search ? "Nenhuma anotação encontrada." : view.kind === "archive" ? "As anotações arquivadas aparecem aqui." : "As anotações que você adicionar aparecem aqui."}
+            {search ? "Nenhuma anotação encontrada." : embedded ? "Suas anotações ligadas a este cartão aparecem aqui (só você as vê)." : view.kind === "archive" ? "As anotações arquivadas aparecem aqui." : "As anotações que você adicionar aparecem aqui."}
           </p>
-        ) : view.kind === "notes" && !search ? (
+        ) : !embedded && view.kind === "notes" && !search ? (
           <>
             {section(pinned, pinned.length ? "Fixadas" : null)}
             {section(others, pinned.length ? "Outras" : null)}
@@ -241,10 +317,43 @@ export function AnnotationsView() {
           onCreateLabel={createLabel}
           onClose={() => {
             setEditing(null);
+            setOpened(null);
             void load();
           }}
           onError={setError}
           onOpenImage={setViewDoc}
+          onOpenLink={openLink}
+          onAction={(kind, a) => (kind === "todo" ? void sendToTodo(a) : setConvert({ kind, a }))}
+        />
+      )}
+      {convert?.kind === "activity" && (
+        <TaskModal
+          request={{
+            dealId: convert.a.deal_id ?? undefined,
+            personId: convert.a.person_id ?? undefined,
+            organizationId: convert.a.organization_id ?? undefined,
+            fromTodo: {
+              title: convert.a.title || annotationText(convert.a).split("\n")[0]!.replace(/^- /, "") || "Atividade",
+              description: annotationText(convert.a) || null,
+              dueDate: convert.a.remind_at ? convert.a.remind_at.slice(0, 10) : null,
+            },
+          }}
+          onClose={() => setConvert(null)}
+          onSaved={() => {
+            setConvert(null);
+            setNotice("Atividade criada a partir da anotação.");
+          }}
+        />
+      )}
+      {convert?.kind === "card" && (
+        <CardFromAnnotation
+          a={convert.a}
+          onClose={() => setConvert(null)}
+          onDone={(msg) => {
+            setConvert(null);
+            setNotice(msg);
+            void load();
+          }}
         />
       )}
       {editLabels && <LabelsModal labels={labels} onClose={() => setEditLabels(false)} onChanged={() => void load()} />}
@@ -275,12 +384,14 @@ function SideItem({ active, icon, label, count, onClick }: { active: boolean; ic
 function Composer({
   labels,
   defaultLabelId,
+  defaultLinks,
   onCreateLabel,
   onSaved,
   onError,
 }: {
   labels: AnnotationLabel[];
   defaultLabelId: string | null;
+  defaultLinks?: DraftLinks;
   onCreateLabel: (name: string) => Promise<string | null>;
   onSaved: () => void;
   onError: (m: string | null) => void;
@@ -297,7 +408,7 @@ function Composer({
   state.current = { draft, savedId, images, open };
 
   const start = (kind: "text" | "list", f: "title" | "body" = "body") => {
-    setDraft(emptyDraft({ kind, labelIds: defaultLabelId ? [defaultLabelId] : [] }));
+    setDraft(emptyDraft({ kind, labelIds: defaultLabelId ? [defaultLabelId] : [], links: defaultLinks ?? {} }));
     setFocus(f);
     setSavedId(null);
     setImages([]);
@@ -399,7 +510,9 @@ function AnnotationCard({
   onCopy,
   onCreateLabel,
   onOpenImage,
+  onOpenLink,
 }: {
+  onOpenLink: (type: LinkType, l: { id: string; pipelineId?: string | null }) => void;
   a: Annotation;
   labels: AnnotationLabel[];
   grid: boolean;
@@ -475,6 +588,30 @@ function AnnotationCard({
         )}
         {a.kind === "list" && done.length > 0 && <p className="mt-1 border-t border-black/10 pt-1 pl-6 text-theme-xs text-gray-500 dark:border-white/10">+ {done.length} {done.length === 1 ? "item concluído" : "itens concluídos"}</p>}
         {empty && <p className="text-theme-sm text-gray-400">Nota vazia</p>}
+        {(a.remind_at || a.deal_id || a.person_id || a.organization_id) && (
+          <div className="mt-2 flex flex-wrap gap-1.5" data-annotation-card-chips>
+            {a.remind_at && (
+              <span className={cn("inline-flex items-center gap-1 rounded-full bg-black/5 px-2.5 py-0.5 text-[11px] dark:bg-white/10", a.reminded_at ? "text-gray-500 line-through" : "text-gray-700 dark:text-gray-300")}>
+                <Bell size={11} /> {reminderText(a.remind_at)}
+              </span>
+            )}
+            {(Object.entries(linksOf(a)) as [LinkType, { id: string; label: string; pipelineId?: string | null }][]).map(([type, l]) => (
+              <button
+                key={type}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenLink(type, l);
+                }}
+                className="inline-flex max-w-full items-center gap-1 rounded-full bg-black/5 px-2.5 py-0.5 text-[11px] text-gray-700 hover:underline dark:bg-white/10 dark:text-gray-300"
+                title={`Abrir ${type === "deal" ? "cartão" : type === "person" ? "contato" : "organização"}`}
+              >
+                {type === "deal" ? <Briefcase size={11} /> : type === "person" ? <User size={11} /> : <Building2 size={11} />}
+                <span className="truncate">{l.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {a.labels.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {a.labels.map((l) => (
@@ -567,7 +704,12 @@ function EditModal({
   onClose,
   onError,
   onOpenImage,
+  onOpenLink,
+  onAction,
 }: {
+  onOpenLink: (type: LinkType, l: { id: string; pipelineId?: string | null }) => void;
+  /** Recebe a anotação já salva com o que foi editado. */
+  onAction: (kind: "activity" | "todo" | "card", a: Annotation) => void;
   a: Annotation;
   labels: AnnotationLabel[];
   onCreateLabel: (name: string) => Promise<string | null>;
@@ -637,6 +779,13 @@ function EditModal({
           onDelete={() => void after(() => call("annotations.delete", { id: a.id }))}
           onCopy={() => void after(() => call("annotations.duplicate", { id: a.id }))}
           footer={`Editada em ${formatDateTime(a.updated_at)}`}
+          onOpenLink={onOpenLink}
+          onAction={(kind) =>
+            void after(async () => {
+              const fresh = await call("annotations.get", { id: a.id });
+              if (fresh) onAction(kind, fresh);
+            })
+          }
         />
       </div>
     </div>
@@ -707,3 +856,104 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: AnnotationLabel[]
   );
 }
 
+
+/** Criar cartão (texto) ou cartões (um por item aberto da lista) a partir da anotação. */
+function CardFromAnnotation({ a, onClose, onDone }: { a: Annotation; onClose: () => void; onDone: (msg: string) => void }) {
+  const [pipelines, setPipelines] = useState<Pipeline[]>([]);
+  const [stages, setStages] = useState<Stage[]>([]);
+  const [pipelineId, setPipelineId] = useState(a.pipeline_id ?? "");
+  const [stageId, setStageId] = useState("");
+  const open = a.items.filter((i) => !i.done);
+  const [mode, setMode] = useState<"each" | "one">(a.kind === "list" && open.length ? "each" : "one");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void call("pipelines.list", {}).then((l) => {
+      setPipelines(l);
+      setPipelineId((cur) => cur || l[0]?.id || "");
+    });
+  }, []);
+  useEffect(() => {
+    if (!pipelineId) return;
+    void call("stages.list", { pipelineId }).then((l) => {
+      setStages(l);
+      setStageId(l[0]?.id ?? "");
+    });
+  }, [pipelineId]);
+  const titles = mode === "each" ? open.map((i) => i.text) : [a.title || annotationText(a).split("\n")[0]!.replace(/^- /, "") || "Novo cartão"];
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const ids: string[] = [];
+      for (const t of titles)
+        ids.push(
+          await call("cards.create", {
+            pipelineId,
+            stageId: stageId || undefined,
+            title: t.slice(0, 200),
+            description: mode === "one" ? annotationText(a) || null : a.title ? `Da anotação “${a.title}”` : null,
+            personId: a.person_id,
+            organizationId: a.organization_id ?? undefined,
+          }),
+        );
+      // Um cartão só: a anotação passa a ficar ligada a ele.
+      if (ids.length === 1 && !a.deal_id) await call("annotations.update", { id: a.id, patch: { dealId: ids[0] } });
+      onDone(ids.length === 1 ? `Cartão “${titles[0]}” criado.` : `${ids.length} cartões criados.`);
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <TaModal isOpen onClose={onClose} title={mode === "each" ? "Criar cartões da lista" : "Criar cartão"} width="max-w-md">
+      <div className="space-y-3 text-theme-sm" data-annotation-card-create>
+        {a.kind === "list" && open.length > 0 && (
+          <div className="flex gap-4">
+            <label className="flex items-center gap-1.5">
+              <input type="radio" checked={mode === "each"} onChange={() => setMode("each")} /> Um cartão por item aberto ({open.length})
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" checked={mode === "one"} onChange={() => setMode("one")} /> Um cartão só
+            </label>
+          </div>
+        )}
+        <label className="block">
+          <span className="mb-1 block text-theme-xs text-gray-500">Funil</span>
+          <TaSelect value={pipelineId} onChange={(e) => setPipelineId(e.target.value)}>
+            {pipelines.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </TaSelect>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-theme-xs text-gray-500">Etapa</span>
+          <TaSelect value={stageId} onChange={(e) => setStageId(e.target.value)}>
+            {stages.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.name}
+              </option>
+            ))}
+          </TaSelect>
+        </label>
+        <div className="max-h-40 overflow-y-auto rounded-lg bg-gray-50 p-2 text-theme-xs text-gray-600 custom-scrollbar dark:bg-white/5 dark:text-gray-400">
+          {titles.map((t, i) => (
+            <p key={i}>• {t}</p>
+          ))}
+        </div>
+        {(a.person_name || a.organization_name) && <p className="text-theme-xs text-gray-500">Com {[a.person_name, a.organization_name].filter(Boolean).join(" e ")}, do vínculo da anotação.</p>}
+        {error && <p className="rounded-lg bg-error-50 px-3 py-2 text-theme-xs text-error-700">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <TaButton size="sm" variant="outline" onClick={onClose}>
+            Cancelar
+          </TaButton>
+          <TaButton size="sm" variant="primary" disabled={busy || !pipelineId || !titles.length} onClick={() => void create()}>
+            {titles.length > 1 ? `Criar ${titles.length} cartões` : "Criar cartão"}
+          </TaButton>
+        </div>
+      </div>
+    </TaModal>
+  );
+}

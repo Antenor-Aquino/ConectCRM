@@ -104,3 +104,62 @@ describe("Anotações", () => {
     expect(listAnnotationLabels(db, ctx)).toEqual([]);
   });
 });
+
+describe("Anotações, fase 2: vínculo e lembrete", () => {
+  it("vincula a cartão, contato e organização; a aba do cartão lista também as arquivadas; pesquisa pelo vínculo", async () => {
+    const { db, ctx, ctxOutro } = await setup();
+    const { createPipeline } = await import("../src/db/pipelines");
+    const { createCard } = await import("../src/db/deals");
+    const { createOrganization, createPerson } = await import("../src/db/contacts");
+    const pid = createPipeline(db, ctx, { name: "PowerCubus", type: "comercial", stages: [{ name: "Prospect" }] });
+    const card = createCard(db, ctx, { pipelineId: pid, title: "Colégio Sagrado" });
+    const person = createPerson(db, ctx, { name: "Fábio" });
+    const org = createOrganization(db, ctx, { name: "Sagrado Rede de Educação" });
+    const a = createAnnotation(db, ctx, { title: "Ligar para o Fábio", dealId: card, personId: person, organizationId: org });
+    const b = createAnnotation(db, ctx, { title: "Arquivada do cartão", dealId: card, archived: true });
+    createAnnotation(db, ctxOutro, { title: "Da Bia no mesmo cartão", dealId: card });
+    expect(getAnnotation(db, ctx, a)).toMatchObject({ deal_title: "Colégio Sagrado", pipeline_id: pid, person_name: "Fábio", organization_name: "Sagrado Rede de Educação" });
+    expect(listAnnotations(db, ctx, { dealId: card }).map((x) => x.id).sort()).toEqual([a, b].sort());
+    expect(listAnnotations(db, ctx, { search: "sagrado rede" }).map((x) => x.id)).toEqual([a]);
+    expect(() => updateAnnotation(db, ctx, a, { dealId: "nao-existe" })).toThrow(/Cartão não encontrado/);
+    updateAnnotation(db, ctx, a, { dealId: null });
+    expect(getAnnotation(db, ctx, a)).toMatchObject({ deal_id: null, deal_title: null, person_id: person });
+  });
+
+  it("lembrete avisa uma vez; mudar o horário ou adiar vale de novo", async () => {
+    const { db, ctx, ctxOutro } = await setup();
+    const { annotationDueReminders, snoozeAnnotationReminder } = await import("../src/db/annotations");
+    const a = createAnnotation(db, ctx, { title: "Pendências ClaudiaCRM", kind: "list", items: [{ text: "Contrato" }, { text: "Freshdesk", done: true }], remindAt: "2026-12-03T10:00:00.000Z", remindWhatsapp: true });
+    createAnnotation(db, ctx, { body: "Futuro", remindAt: "2027-01-01T10:00:00.000Z" });
+    expect(annotationDueReminders(db, ctx, "2026-12-03T09:59:00.000Z")).toEqual([]);
+    const due = annotationDueReminders(db, ctx, "2026-12-03T10:01:00.000Z");
+    expect(due).toMatchObject([{ id: a, title: "Pendências ClaudiaCRM", remind_whatsapp: 1, preview: "☐ Contrato" }]);
+    expect(annotationDueReminders(db, ctx, "2026-12-03T10:02:00.000Z")).toEqual([]); // não repete
+    expect(annotationDueReminders(db, ctxOutro, "2026-12-03T10:02:00.000Z")).toEqual([]); // só do dono
+    updateAnnotation(db, ctx, a, { remindAt: "2026-12-04T10:00:00.000Z" });
+    expect(annotationDueReminders(db, ctx, "2026-12-04T10:00:00.000Z").map((r) => r.id)).toEqual([a]);
+    snoozeAnnotationReminder(db, ctx, a, 10);
+    expect(getAnnotation(db, ctx, a)!.reminded_at).toBeNull();
+    expect(() => updateAnnotation(db, ctx, a, { remindAt: "amanhã" })).toThrow(/lembrete inválida/);
+  });
+});
+
+describe("Anotações, fase 2: Copiloto", () => {
+  it("o Copiloto lê só as do usuário, com itens abertos, marcador e vínculo", async () => {
+    const { db, ctx, ctxOutro } = await setup();
+    const { annotationsForCopilot } = await import("../src/db/annotations");
+    const { DATA_TOOLS } = await import("../src/lib/copilot/tools");
+    const lab = createAnnotationLabel(db, ctx, "ClaudiaCRM");
+    createAnnotation(db, ctx, { title: "Pendências ClaudiaCRM", kind: "list", items: [{ text: "Contrato" }, { text: "Freshdesk", done: true }], labelIds: [lab] });
+    createAnnotation(db, ctx, { title: "Arquivada", body: "x", archived: true });
+    createAnnotation(db, ctxOutro, { title: "Da Bia", body: "segredo" });
+    const r = annotationsForCopilot(db, ctx, {}) as { total: number; anotacoes: Record<string, unknown>[] };
+    expect(r.total).toBe(1);
+    expect(r.anotacoes[0]).toMatchObject({ titulo: "Pendências ClaudiaCRM", itensAbertos: ["Contrato"], itensConcluidos: ["Freshdesk"], marcadores: ["ClaudiaCRM"] });
+    expect(annotationsForCopilot(db, ctx, { arquivadas: true })).toMatchObject({ total: 2 });
+    expect(annotationsForCopilot(db, ctx, { marcador: "claudia" })).toMatchObject({ total: 1 });
+    expect(annotationsForCopilot(db, ctx, { marcador: "nada" })).toMatchObject({ erro: expect.any(String), opcoes: ["ClaudiaCRM"] });
+    expect(annotationsForCopilot(db, ctx, { texto: "segredo" })).toMatchObject({ total: 0 });
+    expect(DATA_TOOLS.some((t) => t.name === "buscar_anotacoes")).toBe(true);
+  });
+});

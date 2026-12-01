@@ -1,4 +1,4 @@
-# 27 — Anotações (estilo Google Keep) — Fase 1 (0.2.171)
+# 27 — Anotações (estilo Google Keep) — Fase 1 (0.2.171) e Fase 2 (0.2.172)
 
 ## Objetivo
 Um bloco de anotações rápidas dentro do CRM, como o Google Keep: notas soltas,
@@ -59,3 +59,34 @@ dos cartões (histórico de cada negócio) e do To Do (tarefas com prazo).
 cópia, lixeira) e `tests/anotacoesTela.test.tsx` (criar nota e lista, clicar
 fora salva, vazia não cria, fixar, cor, concluir item no cartão, editar,
 arquivar, filtrar por marcador).
+
+## Fase 2 (0.2.172)
+- **Vínculo** com um cartão, um contato e/ou uma organização (botão 🔗 do
+  editor, busca única). Aparece como etiqueta na anotação; clicar abre o
+  registro. A anotação continua só do dono.
+- **Aba "Anotações" no cartão**: as anotações do usuário ligadas ao cartão
+  (inclusive arquivadas), com "Criar uma nota…" que já nasce ligada a ele.
+- **Lembrete** (🔔): atalhos "Mais tarde hoje 18:00", "Amanhã 08:00",
+  "Próxima semana seg. 08:00" ou data e hora; opção "Avisar também pelo meu
+  WhatsApp" (canal configurado em Configurações → Notificações). No horário,
+  o service worker (a cada minuto, com o Chrome aberto) mostra o balão e a
+  janela de aviso (Concluir = tirar o lembrete; Adiar 10 min), põe no sino e,
+  se marcado, manda no WhatsApp; falha no WhatsApp vira aviso no sino.
+  Clicar no aviso abre a anotação (`?anotacao=<id>`). Avisa uma vez; mudar o
+  horário ou adiar vale de novo.
+- **Ditado por voz** ("Gravar áudio" no editor): a IA transcreve e ajusta; no
+  texto entra no fim, na lista cada linha vira um item.
+- **Transformar** (menu ⋮ do editor):
+  - **Criar atividade**: abre a tela da atividade com título, descrição
+    (texto ou itens abertos), dia do lembrete e o vínculo da anotação;
+  - **Mandar para o To Do**: texto → uma tarefa; lista → uma tarefa por item
+    aberto; ligadas ao cartão/contato da anotação;
+  - **Criar cartão / Criar cartões**: escolhe funil e etapa; lista → um cartão
+    por item aberto (ou um só); com contato e organização do vínculo. Um
+    cartão só passa a ser o vínculo da anotação.
+- **Copiloto**: ferramenta `buscar_anotacoes` (texto, marcador, arquivadas),
+  só das anotações do usuário, com itens abertos/concluídos, vínculo e
+  lembrete.
+- Banco: migration 0051 (`deal_id`, `person_id`, `organization_id`,
+  `remind_at`, `reminded_at`, `remind_whatsapp`); RPC `annotations.dueReminders`,
+  `annotations.snooze`, `copilot.annotations`.

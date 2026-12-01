@@ -58,6 +58,8 @@ export const rpcExecutor: ToolExecutor = async (name, a) => {
         outrasNotas: typeof a.outrasNotas === "boolean" ? a.outrasNotas : undefined,
         limite: num(a.limite),
       });
+    case "buscar_anotacoes":
+      return call("copilot.annotations", { texto: str(a.texto), marcador: str(a.marcador), arquivadas: a.arquivadas === true, limite: num(a.limite) });
     case "tickets_chatwoot":
       return call("copilot.chatwootTickets", {
         situacao: (["ativos", "cancelados", "todos"] as const).find((x) => x === a.situacao),

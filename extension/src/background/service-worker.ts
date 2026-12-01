@@ -11,7 +11,7 @@ import { blobToDataUrl, sendFileViaWhatsAppWeb, sendViaWhatsAppWeb, WHATSAPP_FIL
 import { readContent } from "../lib/fileStore";
 import type { DbEnv } from "../lib/environment";
 import { loadSenders, zapiSendFile, zapiSendText } from "../lib/whatsappSenders";
-import { CHANNEL_LABEL, activeSettings, loadAllNotifySettings, loadMailSender, withDefaults, type Channel } from "../lib/notify/settings";
+import { CHANNEL_LABEL, activeSettings, channelReady, loadAllNotifySettings, loadMailSender, withDefaults, type Channel } from "../lib/notify/settings";
 import { addNotification } from "../lib/notifications";
 import { loadSoundSettings, soundFor, type PlaySoundMessage, type SoundCategory } from "../lib/notify/sounds";
 import { ALERTS_KEY, ALERT_PAGE, ALERT_WINDOW_KEY, type AlertActionMessage, type AlertItem } from "../lib/notify/alerts";
@@ -437,6 +437,37 @@ async function runTodoReminders(userId: string | null): Promise<void> {
   }
 }
 
+/** Mensagem para o WhatsApp do próprio usuário (canal configurado em Configurações → Notificações). */
+async function sendUserWhatsApp(s: ReturnType<typeof withDefaults>, userId: string, text: string): Promise<void> {
+  if (s.whatsapp.via === "web") await sendViaWhatsAppWeb(s.whatsapp.phone, text);
+  else if (s.whatsapp.via === "zapi") {
+    const zs = (await loadSenders(userId)).senders.find((x) => x.id === s.whatsapp.senderId);
+    if (!zs?.zapi) throw new Error("O número da Z-API dos lembretes não existe mais em Configurações → WhatsApp.");
+    await zapiSendText(zs.zapi, s.whatsapp.phone, text);
+  } else await sendCallMeBot(s.whatsapp.phone, s.whatsapp.apikey, text);
+}
+
+// Lembretes das Anotações (spec 27, fase 2): balão + sino; com "WhatsApp", também no WhatsApp do usuário.
+async function runAnnotationReminders(userId: string | null): Promise<void> {
+  if (!userId) return;
+  const due = await rpc<{ id: string; title: string; remind_at: string; remind_whatsapp: number; preview: string; link: string | null }[]>("annotations.dueReminders", {}, userId);
+  if (!due.length) return;
+  const s = withDefaults((await loadAllNotifySettings())[userId]);
+  for (const r of due) {
+    const sub = [r.link, r.preview.split("\n").slice(0, 3).join(" · ")].filter(Boolean).join(" — ");
+    chromeNotify(`anot:${r.id}`, `Anotação: ${r.title}`, sub || "Lembrete da anotação", true);
+    await addNotification({ kind: "info", title: `Anotação: ${r.title}`, message: sub });
+    if (r.remind_whatsapp) {
+      try {
+        if (!channelReady(s, "whatsapp")) throw new Error("Configure o seu WhatsApp em Configurações → Notificações.");
+        await sendUserWhatsApp(s, userId, [`🔔 Lembrete da anotação: ${r.title}`, r.link ? `Vinculada a: ${r.link}` : "", r.preview].filter(Boolean).join("\n"));
+      } catch (e) {
+        await addNotification({ kind: "error", title: "Lembrete da anotação não foi para o WhatsApp", message: `${r.title}: ${e instanceof Error ? e.message : String(e)}` });
+      }
+    }
+  }
+}
+
 // Calendly (spec 18): sem webhook (plano gratuito), lê os agendamentos a cada
 // 5 min e os transforma em reuniões no CRM. Erro fica guardado para a tela.
 const CALENDLY_SYNC_KEY = "conectcrm-calendly-bg-sync";
@@ -555,6 +586,7 @@ async function runNotifications(): Promise<void> {
       for (const x of due) chromeNotify(`task:${x.activityId}`, x.title, x.text, true);
     }
     await runTodoReminders(userId).catch((e) => console.warn("Lembrete do To Do:", e));
+    await runAnnotationReminders(userId).catch((e) => console.warn("Lembrete da anotação:", e));
     await runContactMessages(userId).catch((e) => console.warn("Lembrete do contato:", e));
     await refreshFinanceCopy(userId);
     await runInterSync(userId).catch((e) => console.warn("Banco Inter:", e));
@@ -584,14 +616,7 @@ async function runNotifications(): Promise<void> {
         } else if (job.channel === "email") {
           if (!sender) throw new Error("Conecte a conta que envia os e-mails em Configurações → Notificações.");
           await sendMail(sender.provider, { to: s.email.to, subject: job.subject, html: job.html });
-        } else {
-          if (s.whatsapp.via === "web") await sendViaWhatsAppWeb(s.whatsapp.phone, job.text);
-          else if (s.whatsapp.via === "zapi") {
-            const zs = (await loadSenders(job.userId ?? "")).senders.find((x) => x.id === s.whatsapp.senderId);
-            if (!zs?.zapi) throw new Error("O número da Z-API dos lembretes não existe mais em Configurações → WhatsApp.");
-            await zapiSendText(zs.zapi, s.whatsapp.phone, job.text);
-          } else await sendCallMeBot(s.whatsapp.phone, s.whatsapp.apikey, job.text);
-        }
+        } else await sendUserWhatsApp(s, job.userId ?? "", job.text);
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
@@ -617,6 +642,13 @@ async function taskAction(notificationId: string, action: "done" | "snooze"): Pr
   const activityId = notificationId.slice(5);
   chrome.notifications.clear(notificationId);
   await dropAlert(notificationId);
+  if (notificationId.startsWith("anot:")) {
+    const userId = ((await chrome.storage.local.get("conectcrm-current-user"))["conectcrm-current-user"] as string | undefined) ?? null;
+    // "Concluir" tira o lembrete; "Adiar" avisa de novo em 10 min.
+    if (action === "done") await rpc("annotations.update", { id: activityId, patch: { remindAt: null } }, userId);
+    else await rpc("annotations.snooze", { id: activityId, minutes: 10 }, userId);
+    return;
+  }
   if (notificationId.startsWith("todo:")) {
     const userId = ((await chrome.storage.local.get("conectcrm-current-user"))["conectcrm-current-user"] as string | undefined) ?? null;
     if (action === "done") await rpc("todo.taskUpdate", { id: activityId, patch: { done: true } }, userId);
@@ -639,13 +671,19 @@ async function taskAction(notificationId: string, action: "done" | "snooze"): Pr
 }
 
 chrome.notifications.onButtonClicked.addListener((notificationId, button) => {
-  if (!notificationId.startsWith("task:") && !notificationId.startsWith("todo:")) return;
+  if (!notificationId.startsWith("task:") && !notificationId.startsWith("todo:") && !notificationId.startsWith("anot:")) return;
   void taskAction(notificationId, button === 0 ? "done" : "snooze").catch((e) => console.warn("Notificação:", e));
 });
 
 /** Abre (ou foca) o CRM; na tarefa, quando o aviso é de uma. */
 async function openFromAlert(notificationId: string): Promise<void> {
-  const query = notificationId.startsWith("task:") ? `?tarefa=${notificationId.slice(5)}` : notificationId.startsWith("todo:") ? `?todo=${notificationId.slice(5)}` : "";
+  const query = notificationId.startsWith("task:")
+    ? `?tarefa=${notificationId.slice(5)}`
+    : notificationId.startsWith("todo:")
+      ? `?todo=${notificationId.slice(5)}`
+      : notificationId.startsWith("anot:")
+        ? `?anotacao=${notificationId.slice(5)}`
+        : "";
   const url = chrome.runtime.getURL(`${DASHBOARD}${query}`);
   const tabs = await chrome.tabs.query({ url: chrome.runtime.getURL(`${DASHBOARD}*`) });
   const tab = tabs[0];
@@ -676,7 +714,7 @@ chrome.runtime.onMessage.addListener((msg: AlertActionMessage, _sender, sendResp
 
 // Clique na notificação: abre (ou foca) o CRM já na tarefa.
 chrome.notifications.onClicked.addListener((notificationId) => {
-  if (!notificationId.startsWith("task:") && !notificationId.startsWith("todo:") && !notificationId.startsWith("notify:")) return;
+  if (!["task:", "todo:", "notify:", "anot:"].some((p) => notificationId.startsWith(p))) return;
   void openFromAlert(notificationId);
 });
 // Fechou o balão: sai da janela de aviso também.
