@@ -25,6 +25,7 @@ import * as docs from "../db/documents";
 import * as docBackup from "../db/documentBackup";
 import * as installation from "../db/installation";
 import * as annotations from "../db/annotations";
+import * as menus from "../db/menus";
 import * as todo from "../db/todo";
 import * as folders from "../db/documentFolders";
 import * as series from "../db/activitySeries";
@@ -600,6 +601,11 @@ export const methods = {
   // Lixeira (spec 11)
   "trash.list": (db: DatabaseSync, ctx: DbContext, p: { entity?: string; search?: string } = {}) => trash.listTrash(db, viewer(db, ctx), p),
   "trash.count": (db: DatabaseSync, ctx: DbContext) => trash.trashCount(db, viewer(db, ctx)),
+  "menus.hidden": (db: DatabaseSync) => menus.hiddenMenus(db),
+  "menus.setHidden": (db: DatabaseSync, ctx: DbContext, p: { hidden: string[] }) => {
+    assertRole(db, ctx, ADMIN, "menus");
+    return menus.setHiddenMenus(db, ctx, p.hidden);
+  },
   "trash.settings": (db: DatabaseSync) => ({ days: trash.retentionDays(db) }),
   "trash.setRetention": (db: DatabaseSync, ctx: DbContext, p: { days: number }) => {
     assertRole(db, ctx, ADMIN, "o prazo da lixeira");

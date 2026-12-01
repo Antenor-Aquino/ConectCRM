@@ -38,6 +38,7 @@ import { PersonsView } from "./contacts/PersonsView";
 import { TaskModal } from "./tasks/TaskModal";
 import { TasksView } from "./tasks/TasksView";
 import { TodoView } from "./todo/TodoView";
+import { firstVisibleTab, MENUS_CHANGED_EVENT, type MenuId } from "../lib/menus";
 import { AnnotationsView } from "./annotations/AnnotationsView";
 import { SessionProvider, useSession } from "./session";
 import { useLeaveGuard } from "./ui/unsaved";
@@ -152,7 +153,23 @@ function Main() {
     if (annotationFromUrl) setTab("anotacoes");
   }, [todoFromUrl]);
   const todoBadge = useTodoBadge();
-  const navItems = useMemo(() => NAV.map((i) => (i.id === "todo" ? { ...i, badge: todoBadge } : i)), [todoBadge]);
+  // Configurações → Menus: o que o administrador desligou (para todos).
+  const [hiddenMenus, setHiddenMenus] = useState<MenuId[]>([]);
+  useEffect(() => {
+    const load = () => void call("menus.hidden").then(setHiddenMenus).catch(() => undefined);
+    load();
+    window.addEventListener(MENUS_CHANGED_EVENT, load);
+    return () => window.removeEventListener(MENUS_CHANGED_EVENT, load);
+  }, []);
+  const shown = (id: MenuId) => !hiddenMenus.includes(id);
+  // A tela aberta foi desligada: vai para a primeira que sobrou.
+  useEffect(() => {
+    if ((hiddenMenus as string[]).includes(tab)) goTab(firstVisibleTab(hiddenMenus));
+  }, [hiddenMenus, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const navItems = useMemo(
+    () => NAV.filter((i) => !(hiddenMenus as string[]).includes(i.id)).map((i) => (i.id === "todo" ? { ...i, badge: todoBadge } : i)),
+    [todoBadge, hiddenMenus],
+  );
   const contactsChanged = () => setContactsKey((k) => k + 1);
   // Popup do WhatsApp → "Abrir no CRM": ?negocio=<id> abre o cartão no funil dele.
   useEffect(() => {
@@ -331,7 +348,7 @@ function Main() {
             actionItems={[SETTINGS_ITEM]}
             activeId={tab}
             onSelect={setTab}
-            beforeNavEnd={<QuickCreateMenu activeTypes={activeTypes} onSelect={onQuickCreate} />}
+            beforeNavEnd={shown("criar") ? <QuickCreateMenu activeTypes={activeTypes} onSelect={onQuickCreate} /> : undefined}
             search={
               <GlobalSearch
                 nav={{
@@ -345,7 +362,8 @@ function Main() {
             }
             actions={
               <>
-                {env && <EnvironmentSwitch env={env} />}
+                {env && shown("ambiente") && <EnvironmentSwitch env={env} />}
+                {shown("copiloto") && (
                 <button
                   type="button"
                   onClick={() => setCopilotOpen(true)}
@@ -355,7 +373,9 @@ function Main() {
                 >
                   <Sparkles size={16} /> <span className="hidden 2xl:inline">Copiloto</span>
                 </button>
-                <NotificationBell />
+                )}
+                {shown("notificacoes") && <NotificationBell />}
+                {shown("agenda") && shown("tarefas") && (
                 <button
                   type="button"
                   className={iconButton}
@@ -367,6 +387,8 @@ function Main() {
                 >
                   <CalendarDays size={18} />
                 </button>
+                )}
+                {shown("lixeira") && (
                 <button
                   type="button"
                   className={cn(iconButton, "relative", tab === "lixeira" && "bg-brand-50 text-brand-600 dark:bg-brand-500/15")}
@@ -381,6 +403,7 @@ function Main() {
                     </span>
                   )}
                 </button>
+                )}
                 <button
                   type="button"
                   className={cn(iconButton, tab === "configuracoes" && "bg-brand-50 text-brand-600 dark:bg-brand-500/15")}

@@ -16,6 +16,15 @@ async function leaveCrm(): Promise<void> {
   else window.close();
 }
 
+/** Versão da extensão instalada (manifest). */
+const VERSION = (() => {
+  try {
+    return chrome.runtime.getManifest().version;
+  } catch {
+    return "";
+  }
+})();
+
 export function UserSwitcher() {
   const { user, users, switchUser, unlock, lock } = useSession();
   const [open, setOpen] = useState(false);
@@ -35,6 +44,11 @@ export function UserSwitcher() {
         <span className="hidden text-left md:block">
           <span className="block text-theme-xs font-medium leading-tight text-gray-800 dark:text-white/90">{user.name}</span>
           <span className="block text-[10px] leading-tight text-gray-500">{ROLE_LABEL[user.role]}</span>
+          {VERSION && (
+            <span className="block text-[10px] leading-tight text-gray-400" data-app-version>
+              v{VERSION}
+            </span>
+          )}
         </span>
         <ChevronDown size={14} className="text-gray-400" />
       </button>

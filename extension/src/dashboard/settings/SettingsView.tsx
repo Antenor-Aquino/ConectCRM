@@ -1,7 +1,7 @@
 // Configurações: menu lateral com as seções. As que chegam em outras fases
 // aparecem desabilitadas, com a fase indicada.
 import { useEffect, useState } from "react";
-import { Ban, Bell, Database, MessageCircle, Trash2, FileText, Plug, Sparkles, KeyRound, ListChecks, Mail, Package, Receipt, SlidersHorizontal, Tags, Users, UsersRound } from "lucide-react";
+import { Ban, Bell, Database, LayoutGrid, MessageCircle, Trash2, FileText, Plug, Sparkles, KeyRound, ListChecks, Mail, Package, Receipt, SlidersHorizontal, Tags, Users, UsersRound } from "lucide-react";
 import { TaPanel, cn } from "@tailadmin";
 import { planLabel } from "../../lib/license";
 import { useLicense } from "../license/LicenseGate";
@@ -9,6 +9,7 @@ import type { DbEnv } from "../../lib/environment";
 import { ActivityTypesSettings } from "./ActivityTypesSettings";
 import { AiSettings } from "./AiSettings";
 import { BackupSettings } from "./BackupSettings";
+import { MenusSettings } from "./MenusSettings";
 import { CustomFieldsSettings } from "./CustomFieldsSettings";
 import { DocumentsSettings } from "./DocumentsSettings";
 import { EmailSettings } from "./EmailSettings";
@@ -23,7 +24,7 @@ import { TagsSettings } from "./TagsSettings";
 import { TeamsSettings } from "./TeamsSettings";
 import { UsersSettings } from "./UsersSettings";
 
-export type Section = "usuarios" | "equipes" | "licenca" | "tags" | "campos" | "produtos" | "motivos" | "tipos" | "documentos" | "backup" | "ia" | "email" | "notificacoes" | "integracoes" | "lixeira" | "whatsapp" | "nfse";
+export type Section = "usuarios" | "equipes" | "licenca" | "tags" | "campos" | "produtos" | "motivos" | "tipos" | "documentos" | "backup" | "ia" | "email" | "notificacoes" | "integracoes" | "lixeira" | "whatsapp" | "nfse" | "menus";
 
 const SECTIONS: { id: Section | null; label: string; icon: React.ReactNode; phase?: string }[] = [
   { id: "usuarios", label: "Usuários", icon: <Users size={16} /> },
@@ -41,6 +42,7 @@ const SECTIONS: { id: Section | null; label: string; icon: React.ReactNode; phas
   { id: "notificacoes", label: "Notificações", icon: <Bell size={16} /> },
   { id: "ia", label: "Inteligência artificial", icon: <Sparkles size={16} /> },
   { id: "integracoes", label: "Integrações", icon: <Plug size={16} /> },
+  { id: "menus", label: "Menus", icon: <LayoutGrid size={16} /> },
   { id: "lixeira", label: "Lixeira", icon: <Trash2 size={16} /> },
   { id: "backup", label: "Backup e ambiente", icon: <Database size={16} /> },
 ];
@@ -83,6 +85,7 @@ export function SettingsView({ env, initialSection }: { env: DbEnv; initialSecti
         {section === "email" && <EmailSettings />}
         {section === "notificacoes" && <NotificationsSettings />}
         {section === "lixeira" && <TrashSettings />}
+        {section === "menus" && <MenusSettings />}
         {section === "whatsapp" && <WhatsAppSettings />}
         {section === "integracoes" && <IntegrationsSettings />}
         {section === "ia" && (
