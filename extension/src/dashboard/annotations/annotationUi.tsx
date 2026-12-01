@@ -143,3 +143,121 @@ export function AnnotationImageView({ image, className, onClick }: { image: Anno
     <span className={cn("block h-28 w-full animate-pulse bg-black/5", className)} />
   );
 }
+
+// ---------- Fase 2: lembrete e vínculo ----------
+
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Date → valor do <input type="datetime-local">. */
+export const toLocalInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/** Atalhos de lembrete como no Keep: mais tarde hoje, amanhã e próxima semana. */
+export function reminderPresets(now = new Date()): { label: string; at: Date }[] {
+  const at = (days: number, h: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, h, 0, 0, 0);
+    return d;
+  };
+  const out: { label: string; at: Date }[] = [];
+  if (now.getHours() < 18) out.push({ label: "Mais tarde hoje · 18:00", at: at(0, 18) });
+  out.push({ label: "Amanhã · 08:00", at: at(1, 8) });
+  const toMonday = ((8 - now.getDay()) % 7) || 7;
+  out.push({ label: "Próxima semana · seg., 08:00", at: at(toMonday, 8) });
+  return out;
+}
+
+export function reminderText(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (d.toDateString() === today.toDateString()) return `Hoje, ${hm}`;
+  if (d.toDateString() === tomorrow.toDateString()) return `Amanhã, ${hm}`;
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}${d.getFullYear() !== today.getFullYear() ? `/${d.getFullYear()}` : ""}, ${hm}`;
+}
+
+export function ReminderPicker({
+  value,
+  whatsapp,
+  onChange,
+  onClose,
+}: {
+  value: string | null;
+  whatsapp: boolean;
+  onChange: (iso: string | null, whatsapp: boolean) => void;
+  onClose: () => void;
+}) {
+  const [local, setLocal] = useState(value ? toLocalInput(new Date(value)) : "");
+  const [wa, setWa] = useState(whatsapp);
+  return (
+    <div className="w-72 p-2" data-annotation-reminder>
+      <p className="px-1 pb-1 text-theme-sm font-medium text-gray-700 dark:text-gray-300">Lembrete</p>
+      {reminderPresets().map((p) => (
+        <button
+          key={p.label}
+          type="button"
+          onClick={() => {
+            onChange(p.at.toISOString(), wa);
+            onClose();
+          }}
+          className="block w-full rounded px-2 py-1.5 text-left text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5"
+        >
+          {p.label}
+        </button>
+      ))}
+      <div className="mt-1 border-t border-gray-100 px-1 pt-2 dark:border-gray-800">
+        <label className="text-theme-xs text-gray-500">
+          Escolher data e hora
+          <input
+            type="datetime-local"
+            value={local}
+            onChange={(e) => setLocal(e.target.value)}
+            className="mt-1 h-9 w-full rounded-md border border-gray-200 bg-transparent px-2 text-theme-sm dark:border-gray-700"
+            data-annotation-reminder-input
+          />
+        </label>
+        <label className="mt-2 flex items-center gap-2 text-theme-xs text-gray-600 dark:text-gray-400">
+          <input type="checkbox" checked={wa} onChange={(e) => setWa(e.target.checked)} data-annotation-reminder-whatsapp />
+          Avisar também pelo meu WhatsApp
+        </label>
+        <div className="mt-2 flex items-center justify-between">
+          {value ? (
+            <button
+              type="button"
+              onClick={() => {
+                onChange(null, false);
+                onClose();
+              }}
+              className="text-theme-xs text-error-600 hover:underline"
+            >
+              Remover lembrete
+            </button>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            disabled={!local}
+            onClick={() => {
+              onChange(new Date(local).toISOString(), wa);
+              onClose();
+            }}
+            className="rounded-md bg-brand-500 px-3 py-1.5 text-theme-xs font-medium text-white disabled:opacity-40"
+            data-annotation-reminder-save
+          >
+            Salvar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export type LinkType = "deal" | "person" | "organization";
+export interface DraftLink {
+  id: string;
+  label: string;
+  pipelineId?: string | null;
+}
+export type DraftLinks = Partial<Record<LinkType, DraftLink>>;
+
+export const LINK_NOUN: Record<LinkType, string> = { deal: "Cartão", person: "Contato", organization: "Organização" };

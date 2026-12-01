@@ -6,7 +6,7 @@ import { normalizeText } from "../lib/search";
 import { optionalText, requireText, ValidationError } from "../lib/validate";
 import { nowIso } from "../lib/ids";
 import { insertRow, softDelete, updateRow, type DbContext } from "./repo";
-import { many, one, withTransaction, type DatabaseSync } from "./sql";
+import { many, one, run, withTransaction, type DatabaseSync } from "./sql";
 import { moveToTrash, type TrashNotice } from "./trash";
 
 /** Cores do Keep (nome → usadas pela tela). */
@@ -48,6 +48,18 @@ export interface Annotation {
   position: number;
   created_at: string;
   updated_at: string;
+  /** Vínculo com o CRM (fase 2). */
+  deal_id: string | null;
+  deal_title: string | null;
+  pipeline_id: string | null;
+  person_id: string | null;
+  person_name: string | null;
+  organization_id: string | null;
+  organization_name: string | null;
+  /** Lembrete (ISO), quando saiu e se avisa também pelo WhatsApp. */
+  remind_at: string | null;
+  reminded_at: string | null;
+  remind_whatsapp: number;
   items: AnnotationItem[];
   labels: { id: string; name: string }[];
   images: AnnotationImage[];
@@ -56,6 +68,12 @@ export interface Annotation {
 /** O que a tela pede: notas (ativas), arquivo ou um marcador; e a pesquisa. */
 export interface AnnotationFilter {
   view?: "notes" | "archive";
+  /** Anotações ligadas a um cartão, contato ou organização (aba do cartão); mostra também as arquivadas. */
+  dealId?: string;
+  personId?: string;
+  organizationId?: string;
+  /** Só as com lembrete marcado. */
+  withReminder?: boolean;
   labelId?: string;
   search?: string;
   color?: AnnotationColor;
@@ -73,6 +91,13 @@ export interface AnnotationInput {
   items?: { id?: string; text: string; done?: boolean }[];
   /** Marcadores (substitui a lista anterior). */
   labelIds?: string[];
+  /** Vínculo com o CRM: um cartão, um contato e/ou uma organização (null tira). */
+  dealId?: string | null;
+  personId?: string | null;
+  organizationId?: string | null;
+  /** Lembrete (ISO) ou null para tirar; mudar o horário vale de novo. */
+  remindAt?: string | null;
+  remindWhatsapp?: boolean;
 }
 
 function ownerOf(ctx: DbContext): string {
@@ -95,6 +120,33 @@ function checkLabels(db: DatabaseSync, ctx: DbContext, ids: string[]): string[] 
   for (const id of uniq)
     if (!one(db, "SELECT 1 FROM annotation_label WHERE id = ? AND owner_id = ? AND deleted_at IS NULL", id, ownerOf(ctx))) throw new ValidationError("Marcador não encontrado.");
   return uniq;
+}
+
+function checkRef(db: DatabaseSync, table: "deal" | "person" | "organization", id: string | null | undefined, msg: string): string | null {
+  if (!id) return null;
+  if (!one(db, `SELECT 1 FROM ${table} WHERE id = ? AND deleted_at IS NULL`, id)) throw new ValidationError(msg);
+  return id;
+}
+
+function remindIso(v: string | null | undefined): string | null {
+  if (!v) return null;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) throw new ValidationError("Data do lembrete inválida.");
+  return d.toISOString();
+}
+
+/** Campos da fase 2 (vínculo e lembrete) que vieram no pedido. */
+function linkData(db: DatabaseSync, input: AnnotationInput): Record<string, string | number | null> {
+  const data: Record<string, string | number | null> = {};
+  if (input.dealId !== undefined) data.deal_id = checkRef(db, "deal", input.dealId, "Cartão não encontrado.");
+  if (input.personId !== undefined) data.person_id = checkRef(db, "person", input.personId, "Contato não encontrado.");
+  if (input.organizationId !== undefined) data.organization_id = checkRef(db, "organization", input.organizationId, "Organização não encontrada.");
+  if (input.remindAt !== undefined) {
+    data.remind_at = remindIso(input.remindAt);
+    data.reminded_at = null;
+  }
+  if (input.remindWhatsapp !== undefined) data.remind_whatsapp = input.remindWhatsapp ? 1 : 0;
+  return data;
 }
 
 function setItems(db: DatabaseSync, ctx: DbContext, annotationId: string, items: NonNullable<AnnotationInput["items"]>): void {
@@ -138,6 +190,7 @@ export function createAnnotation(db: DatabaseSync, ctx: DbContext, input: Annota
       pinned: input.pinned ? 1 : 0,
       archived_at: input.archived ? nowIso() : null,
       position: top + 1,
+      ...linkData(db, input),
     });
     if (input.items) setItems(db, ctx, id, input.items);
     if (input.labelIds?.length) setLabels(db, ctx, id, input.labelIds);
@@ -159,6 +212,7 @@ export function updateAnnotation(db: DatabaseSync, ctx: DbContext, id: string, p
       // Arquivar tira da seção Fixadas (como o Keep).
       if (patch.archived) data.pinned = 0;
     }
+    Object.assign(data, linkData(db, patch));
     if (Object.keys(data).length) updateRow(db, ctx, "annotation", id, data);
     if (patch.items) setItems(db, ctx, id, patch.items);
     if (patch.labelIds) setLabels(db, ctx, id, patch.labelIds);
@@ -188,6 +242,9 @@ export function duplicateAnnotation(db: DatabaseSync, ctx: DbContext, id: string
     color: a.color,
     items: a.items.map((i) => ({ text: i.text, done: !!i.done })),
     labelIds: a.labels.map((l) => l.id),
+    dealId: a.deal_id,
+    personId: a.person_id,
+    organizationId: a.organization_id,
   });
 }
 
@@ -202,7 +259,11 @@ export function deleteAnnotation(db: DatabaseSync, ctx: DbContext, id: string): 
 }
 
 type Row = Omit<Annotation, "items" | "labels" | "images">;
-const COLS = "a.id, a.title, a.body, a.kind, a.color, a.pinned, a.archived_at, a.position, a.created_at, a.updated_at";
+const COLS = `a.id, a.title, a.body, a.kind, a.color, a.pinned, a.archived_at, a.position, a.created_at, a.updated_at,
+  a.deal_id, (SELECT title FROM deal WHERE id = a.deal_id AND deleted_at IS NULL) AS deal_title, (SELECT pipeline_id FROM deal WHERE id = a.deal_id) AS pipeline_id,
+  a.person_id, (SELECT name FROM person WHERE id = a.person_id AND deleted_at IS NULL) AS person_name,
+  a.organization_id, (SELECT name FROM organization WHERE id = a.organization_id AND deleted_at IS NULL) AS organization_name,
+  a.remind_at, a.reminded_at, a.remind_whatsapp`;
 
 function withDetails(db: DatabaseSync, rows: Row[]): Annotation[] {
   if (!rows.length) return [];
@@ -245,9 +306,16 @@ export function getAnnotation(db: DatabaseSync, ctx: DbContext, id: string): Ann
 export function listAnnotations(db: DatabaseSync, ctx: DbContext, f: AnnotationFilter = {}): Annotation[] {
   const where = ["a.owner_id = ?", "a.deleted_at IS NULL"];
   const params: string[] = [ownerOf(ctx)];
-  // Com marcador ou pesquisa, o Keep mostra também as arquivadas; nas Notas, só as ativas.
+  const linked = !!(f.dealId || f.personId || f.organizationId);
+  // Com marcador, pesquisa ou vínculo, mostra também as arquivadas (como o Keep); nas Notas, só as ativas.
   if (f.view === "archive") where.push("a.archived_at IS NOT NULL");
-  else if (!f.labelId && !f.search?.trim()) where.push("a.archived_at IS NULL");
+  else if (!f.labelId && !f.search?.trim() && !linked) where.push("a.archived_at IS NULL");
+  for (const [col, v] of [["deal_id", f.dealId], ["person_id", f.personId], ["organization_id", f.organizationId]] as const)
+    if (v) {
+      where.push(`a.${col} = ?`);
+      params.push(v);
+    }
+  if (f.withReminder) where.push("a.remind_at IS NOT NULL");
   if (f.labelId) {
     where.push("EXISTS (SELECT 1 FROM annotation_label_link k WHERE k.annotation_id = a.id AND k.label_id = ? AND k.deleted_at IS NULL)");
     params.push(f.labelId);
@@ -260,7 +328,9 @@ export function listAnnotations(db: DatabaseSync, ctx: DbContext, f: AnnotationF
   const words = normalizeText(f.search ?? "").split(/\s+/).filter(Boolean);
   if (!words.length) return rows;
   return rows.filter((a) => {
-    const hay = normalizeText([a.title, a.body, ...a.items.map((i) => i.text), ...a.labels.map((l) => l.name), ...a.images.map((i) => i.name)].filter(Boolean).join(" "));
+    const hay = normalizeText(
+      [a.title, a.body, ...a.items.map((i) => i.text), ...a.labels.map((l) => l.name), ...a.images.map((i) => i.name), a.deal_title, a.person_name, a.organization_name].filter(Boolean).join(" "),
+    );
     return words.every((w) => hay.includes(w));
   });
 }
@@ -303,4 +373,93 @@ export function deleteAnnotationLabel(db: DatabaseSync, ctx: DbContext, id: stri
     for (const r of many<{ id: string }>(db, "SELECT id FROM annotation_label_link WHERE label_id = ? AND deleted_at IS NULL", id)) softDelete(db, ctx, "annotation_label_link", r.id);
     softDelete(db, ctx, "annotation_label", id);
   });
+}
+
+// ---------- Lembretes (fase 2) ----------
+
+export interface AnnotationReminder {
+  id: string;
+  title: string;
+  remind_at: string;
+  remind_whatsapp: number;
+  /** Prévia do texto ou dos itens abertos. */
+  preview: string;
+  link: string | null;
+}
+
+/** Título que aparece no aviso: o título, senão o começo do texto ou o 1º item. */
+export function annotationLabelText(a: Pick<Annotation, "title" | "body" | "items">): string {
+  const t = (a.title || a.body || a.items.find((i) => !i.done)?.text || "Anotação").replace(/\s+/g, " ").trim();
+  return t.length > 80 ? `${t.slice(0, 80)}…` : t;
+}
+
+/**
+ * Lembretes que chegaram (o service worker pergunta a cada minuto): devolve e
+ * marca como avisados, para não repetir. Excluída não avisa; arquivada avisa.
+ */
+export function annotationDueReminders(db: DatabaseSync, ctx: DbContext, now = nowIso()): AnnotationReminder[] {
+  if (!ctx.userId) return [];
+  const rows = many<Row>(
+    db,
+    `SELECT ${COLS} FROM annotation a WHERE a.owner_id = ? AND a.deleted_at IS NULL AND a.reminded_at IS NULL AND a.remind_at IS NOT NULL AND a.remind_at <= ?
+     ORDER BY a.remind_at LIMIT 20`,
+    ctx.userId,
+    now,
+  );
+  const out = withDetails(db, rows).map((a) => {
+    const rest = a.kind === "list" ? a.items.filter((i) => !i.done).map((i) => `☐ ${i.text}`).join("\n") : (a.title ? (a.body ?? "") : "");
+    return {
+      id: a.id,
+      title: annotationLabelText(a),
+      remind_at: a.remind_at!,
+      remind_whatsapp: a.remind_whatsapp,
+      preview: rest.length > 300 ? `${rest.slice(0, 300)}…` : rest,
+      link: a.deal_title ?? a.person_name ?? a.organization_name ?? null,
+    };
+  });
+  for (const r of out) run(db, "UPDATE annotation SET reminded_at = ? WHERE id = ?", now, r.id);
+  return out;
+}
+
+/** "Adiar 10 min": o lembrete volta a valer daqui a `minutes`. */
+export function snoozeAnnotationReminder(db: DatabaseSync, ctx: DbContext, id: string, minutes = 10): void {
+  requireAnnotation(db, ctx, id);
+  updateRow(db, ctx, "annotation", id, { remind_at: new Date(Date.now() + minutes * 60_000).toISOString(), reminded_at: null });
+}
+
+// ---------- Copiloto (fase 2) ----------
+
+/** As anotações do usuário para o Copiloto: texto, itens, marcadores, vínculo e lembrete. */
+export function annotationsForCopilot(db: DatabaseSync, ctx: DbContext, f: { texto?: string; marcador?: string; arquivadas?: boolean; limite?: number }) {
+  let labelId: string | undefined;
+  if (f.marcador?.trim()) {
+    const all = listAnnotationLabels(db, ctx);
+    const hit = all.find((l) => normalizeText(l.name).includes(normalizeText(f.marcador!)));
+    if (!hit) return { erro: `Nenhum marcador com o nome "${f.marcador}".`, opcoes: all.map((l) => l.name) };
+    labelId = hit.id;
+  }
+  let rows = listAnnotations(db, ctx, { search: f.texto, labelId });
+  // Sem texto nem marcador a lista já vem sem as arquivadas: junta o Arquivo quando pedido.
+  if (f.arquivadas && !f.texto?.trim() && !labelId) rows = [...rows, ...listAnnotations(db, ctx, { view: "archive" })];
+  if (!f.arquivadas) rows = rows.filter((a) => !a.archived_at);
+  const limit = Math.min(Math.max(1, f.limite ?? 30), 50);
+  const cut = (t: string | null) => (t && t.length > 1500 ? `${t.slice(0, 1500)}…` : t);
+  return {
+    total: rows.length,
+    mostrando: Math.min(limit, rows.length),
+    anotacoes: rows.slice(0, limit).map((a) => ({
+      id: a.id,
+      titulo: a.title,
+      ...(a.kind === "text" ? { texto: cut(a.body) } : { itensAbertos: a.items.filter((i) => !i.done).map((i) => i.text), itensConcluidos: a.items.filter((i) => i.done).map((i) => i.text) }),
+      marcadores: a.labels.map((l) => l.name),
+      fixada: !!a.pinned,
+      arquivada: !!a.archived_at,
+      ...(a.deal_id ? { cartaoId: a.deal_id, cartao: a.deal_title } : {}),
+      ...(a.person_name ? { contato: a.person_name } : {}),
+      ...(a.organization_name ? { organizacao: a.organization_name } : {}),
+      ...(a.remind_at ? { lembrete: new Date(a.remind_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) } : {}),
+      imagens: a.images.length,
+      editadaEm: new Date(a.updated_at).toLocaleDateString("pt-BR"),
+    })),
+  };
 }

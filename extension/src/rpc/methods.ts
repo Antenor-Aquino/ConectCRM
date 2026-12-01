@@ -700,6 +700,8 @@ export const methods = {
   "annotations.reorder": (db: DatabaseSync, ctx: DbContext, p: { ids: string[] }) => annotations.reorderAnnotations(db, ctx, p.ids),
   "annotations.duplicate": (db: DatabaseSync, ctx: DbContext, p: Id) => annotations.duplicateAnnotation(db, ctx, p.id),
   "annotations.delete": (db: DatabaseSync, ctx: DbContext, p: Id) => annotations.deleteAnnotation(db, ctx, p.id),
+  "annotations.dueReminders": (db: DatabaseSync, ctx: DbContext) => annotations.annotationDueReminders(db, ctx),
+  "annotations.snooze": (db: DatabaseSync, ctx: DbContext, p: Id & { minutes?: number }) => annotations.snoozeAnnotationReminder(db, ctx, p.id, p.minutes),
   "annotations.labels": (db: DatabaseSync, ctx: DbContext) => annotations.listAnnotationLabels(db, ctx),
   "annotations.labelCreate": (db: DatabaseSync, ctx: DbContext, p: { name: string }) => annotations.createAnnotationLabel(db, ctx, p.name),
   "annotations.labelRename": (db: DatabaseSync, ctx: DbContext, p: Id & { name: string }) => annotations.renameAnnotationLabel(db, ctx, p.id, p.name),
@@ -905,6 +907,8 @@ export const methods = {
   },
   "copilot.finance": (db: DatabaseSync, ctx: DbContext, p: Parameters<typeof copilot.financeSummaryForCopilot>[2]) => copilot.financeSummaryForCopilot(db, viewer(db, ctx), p),
   "copilot.financeAlerts": (db: DatabaseSync, ctx: DbContext, p: { responsavel?: string }) => copilot.financeAlertsForCopilot(db, viewer(db, ctx), p),
+  "copilot.annotations": (db: DatabaseSync, ctx: DbContext, p: { texto?: string; marcador?: string; arquivadas?: boolean; limite?: number }) =>
+    annotations.annotationsForCopilot(db, ctx, p),
   "copilot.notes": (db: DatabaseSync, ctx: DbContext, p: copilot.NoteSearch) => copilot.notesForCopilot(db, viewer(db, ctx), p),
   "copilot.chatwootTickets": (db: DatabaseSync, ctx: DbContext, p: copilot.ChatwootTicketSearch) => copilot.chatwootTicketsForCopilot(db, viewer(db, ctx), p),
   "copilot.stale": (db: DatabaseSync, ctx: DbContext, p: Parameters<typeof copilot.staleDeals>[2]) => copilot.staleDeals(db, viewer(db, ctx), p),

@@ -2,12 +2,17 @@
 // anotação existente): título, texto ou lista de verificação, imagens, cor,
 // marcadores e fixar — como no Google Keep.
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArchiveRestore, CheckSquare, ChevronDown, ChevronRight, Copy, ImagePlus, MoreVertical, Palette, Pin, PinOff, Tag, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Bell, Briefcase, Building2, CalendarPlus, CheckSquare, ChevronDown, ChevronRight, Copy, ImagePlus, Link2, ListTodo, MoreVertical, Palette, Pin, PinOff, Plus, Tag, Trash2, User, X } from "lucide-react";
 import { cn } from "@tailadmin";
 import type { Annotation, AnnotationColor, AnnotationImage, AnnotationKind, AnnotationLabel } from "../../db/annotations";
 import { DragHandle, moveKey, useDragSort } from "../ui/dragSort";
 import { Popover } from "../ui/Popover";
-import { AnnotationImageView, ColorPalette, LabelPicker } from "./annotationUi";
+import { AnnotationImageView, ColorPalette, LabelPicker, LINK_NOUN, ReminderPicker, reminderText, type DraftLinks, type LinkType } from "./annotationUi";
+import { AudioNoteButton } from "../ui/AudioNoteButton";
+import { Combobox, type ComboItem } from "../ui/Combobox";
+import { searchLinks } from "../tasks/TaskModal";
+import { searchOrganizations } from "../cards/searchers";
+import { call } from "../../rpc/client";
 
 export interface DraftItem {
   key: string;
@@ -24,12 +29,37 @@ export interface Draft {
   color: AnnotationColor;
   pinned: boolean;
   labelIds: string[];
+  /** Vínculo com o CRM (fase 2). */
+  links: DraftLinks;
+  remindAt: string | null;
+  remindWhatsapp: boolean;
 }
 
 let seq = 0;
 export const newKey = () => `n${++seq}`;
 
-export const emptyDraft = (over: Partial<Draft> = {}): Draft => ({ title: "", body: "", kind: "text", items: [], color: "default", pinned: false, labelIds: [], ...over });
+export const emptyDraft = (over: Partial<Draft> = {}): Draft => ({
+  title: "",
+  body: "",
+  kind: "text",
+  items: [],
+  color: "default",
+  pinned: false,
+  labelIds: [],
+  links: {},
+  remindAt: null,
+  remindWhatsapp: false,
+  ...over,
+});
+
+/** Vínculos da anotação salva → rascunho. */
+export function linksOf(a: Pick<Annotation, "deal_id" | "deal_title" | "pipeline_id" | "person_id" | "person_name" | "organization_id" | "organization_name">): DraftLinks {
+  const l: DraftLinks = {};
+  if (a.deal_id) l.deal = { id: a.deal_id, label: a.deal_title ?? "Cartão", pipelineId: a.pipeline_id };
+  if (a.person_id) l.person = { id: a.person_id, label: a.person_name ?? "Contato" };
+  if (a.organization_id) l.organization = { id: a.organization_id, label: a.organization_name ?? "Organização" };
+  return l;
+}
 
 export function draftOf(a: Annotation): Draft {
   return {
@@ -40,6 +70,9 @@ export function draftOf(a: Annotation): Draft {
     color: a.color,
     pinned: !!a.pinned,
     labelIds: a.labels.map((l) => l.id),
+    links: linksOf(a),
+    remindAt: a.remind_at,
+    remindWhatsapp: !!a.remind_whatsapp,
   };
 }
 
@@ -53,6 +86,11 @@ export function draftInput(d: Draft) {
     color: d.color,
     pinned: d.pinned,
     labelIds: d.labelIds,
+    dealId: d.links.deal?.id ?? null,
+    personId: d.links.person?.id ?? null,
+    organizationId: d.links.organization?.id ?? null,
+    remindAt: d.remindAt,
+    remindWhatsapp: d.remindWhatsapp,
   };
 }
 
@@ -212,7 +250,13 @@ export function AnnotationEditor({
   onCopy,
   footer,
   autoFocus,
+  onAction,
+  onOpenLink,
 }: {
+  /** Transformar em atividade, tarefa do To Do ou cartão (fase 2). */
+  onAction?: (kind: "activity" | "todo" | "card") => void;
+  /** Abrir o cartão, contato ou organização do vínculo. */
+  onOpenLink?: (type: LinkType, link: { id: string; pipelineId?: string | null }) => void;
   draft: Draft;
   onChange: (d: Draft) => void;
   labels: AnnotationLabel[];
@@ -231,9 +275,19 @@ export function AnnotationEditor({
   footer?: React.ReactNode;
   autoFocus?: "title" | "body";
 }) {
-  const [pop, setPop] = useState<"color" | "labels" | "more" | null>(null);
+  const [pop, setPop] = useState<"color" | "labels" | "more" | "remind" | "link" | null>(null);
+  const [dictError, setDictError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  /** Ditado: no texto, entra no fim; na lista, cada linha vira um item. */
+  const dictated = (text: string) => {
+    if (draft.kind === "list") {
+      const lines = text.split(/\n+/).map((l) => l.replace(/^\s*[-•]\s*/, "").trim()).filter(Boolean);
+      const items = draft.items.filter((i) => i.text.trim() || i.done);
+      onChange({ ...draft, items: [...items.filter((i) => !i.done), ...lines.map((t) => ({ key: newKey(), text: t, done: false })), ...items.filter((i) => i.done)] });
+    } else onChange({ ...draft, body: draft.body.trim() ? `${draft.body.trimEnd()}\n${text}` : text });
+  };
+  const linkChips = (Object.entries(draft.links) as [LinkType, NonNullable<DraftLinks[LinkType]>][]).filter(([, l]) => !!l);
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
   /** Enter no título: vai para o texto (ou o 1º item da lista; lista vazia ganha um item). */
   const toBody = () => {
@@ -331,6 +385,33 @@ export function AnnotationEditor({
             ))}
           </div>
         )}
+        {(draft.remindAt || linkChips.length > 0) && (
+          <div className="mt-2 flex flex-wrap gap-1.5" data-annotation-chips>
+            {draft.remindAt && (
+              <span className="group/chip inline-flex items-center gap-1 rounded-full bg-black/5 px-2.5 py-0.5 text-[11px] text-gray-700 dark:bg-white/10 dark:text-gray-300" data-annotation-remind-chip>
+                <button type="button" className="inline-flex items-center gap-1" onClick={() => setPop("remind")} title="Alterar lembrete">
+                  <Bell size={11} /> {reminderText(draft.remindAt)}
+                  {draft.remindWhatsapp && " · WhatsApp"}
+                </button>
+                <button type="button" title="Tirar lembrete" onClick={() => set({ remindAt: null, remindWhatsapp: false })} className="opacity-0 group-hover/chip:opacity-100">
+                  <X size={11} />
+                </button>
+              </span>
+            )}
+            {linkChips.map(([type, l]) => (
+              <span key={type} className="group/chip inline-flex max-w-full items-center gap-1 rounded-full bg-black/5 px-2.5 py-0.5 text-[11px] text-gray-700 dark:bg-white/10 dark:text-gray-300" data-annotation-link-chip={type}>
+                <button type="button" className="inline-flex min-w-0 items-center gap-1 hover:underline" title={`Abrir ${LINK_NOUN[type].toLowerCase()}`} onClick={() => onOpenLink?.(type, l)}>
+                  {type === "deal" ? <Briefcase size={11} /> : type === "person" ? <User size={11} /> : <Building2 size={11} />}
+                  <span className="truncate">{l.label}</span>
+                </button>
+                <button type="button" title="Tirar vínculo" onClick={() => set({ links: { ...draft.links, [type]: undefined } })} className="opacity-0 group-hover/chip:opacity-100">
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        {dictError && <p className="mt-2 rounded bg-error-50 px-2 py-1 text-theme-xs text-error-700">{dictError}</p>}
         {footer && <div className="mt-2 text-right text-[11px] text-gray-500">{footer}</div>}
       </div>
       <div className="flex items-center gap-0.5 px-2 pb-2 pt-1 text-gray-600 dark:text-gray-300">
@@ -338,9 +419,45 @@ export function AnnotationEditor({
           <ToolButton title="Cor de fundo" onClick={() => setPop(pop === "color" ? null : "color")} data-annotation-color-btn>
             <Palette size={17} />
           </ToolButton>
-          <Popover open={pop === "color"} onClose={() => setPop(null)} className="top-auto bottom-full mb-1">
+          <Popover open={pop === "color"} onClose={() => setPop(null)}>
             <ColorPalette value={draft.color} onChange={(c) => set({ color: c })} />
           </Popover>
+        </span>
+        <span className="relative">
+          <ToolButton title="Lembrete" onClick={() => setPop(pop === "remind" ? null : "remind")} data-annotation-remind-btn>
+            <Bell size={17} />
+          </ToolButton>
+          <Popover open={pop === "remind"} onClose={() => setPop(null)}>
+            <ReminderPicker value={draft.remindAt} whatsapp={draft.remindWhatsapp} onChange={(iso, wa) => set({ remindAt: iso, remindWhatsapp: !!iso && wa })} onClose={() => setPop(null)} />
+          </Popover>
+        </span>
+        <span className="relative">
+          <ToolButton title="Vincular a cartão, contato ou organização" onClick={() => setPop(pop === "link" ? null : "link")} data-annotation-link-btn>
+            <Link2 size={17} />
+          </ToolButton>
+          <Popover open={pop === "link"} onClose={() => setPop(null)} className="w-80 p-2">
+            <p className="px-1 pb-1.5 text-theme-sm font-medium text-gray-700 dark:text-gray-300">Vincular a</p>
+            <Combobox
+              value={null}
+              placeholder="Buscar cartão, contato ou organização…"
+              search={async (t) => {
+                const [a, o] = await Promise.all([searchLinks(t), searchOrganizations(t)]);
+                return [...a, ...o.map((x) => ({ ...x, id: `organization:${x.id}`, icon: <Building2 size={14} className="shrink-0 text-gray-400" /> }))];
+              }}
+              onChange={async (item: ComboItem | null) => {
+                if (!item) return;
+                const [type, id] = item.id.split(":") as [LinkType, string];
+                let pipelineId: string | null = null;
+                if (type === "deal") pipelineId = (await call("cards.get", { id }))?.pipeline_id ?? null;
+                set({ links: { ...draft.links, [type]: { id, label: item.label, pipelineId } } });
+                setPop(null);
+              }}
+            />
+            <p className="px-1 pt-1.5 text-[11px] text-gray-500">Um de cada: cartão, contato e organização.</p>
+          </Popover>
+        </span>
+        <span className="px-1.5 text-theme-xs" title="Ditar por voz: a IA transcreve e o texto entra na anotação">
+          <AudioNoteButton onError={setDictError} onText={(text) => dictated(text)} />
         </span>
         <ToolButton title="Adicionar imagem" onClick={() => file.current?.click()}>
           <ImagePlus size={17} />
@@ -360,7 +477,7 @@ export function AnnotationEditor({
           <ToolButton title="Marcadores" onClick={() => setPop(pop === "labels" ? null : "labels")} data-annotation-labels-btn>
             <Tag size={17} />
           </ToolButton>
-          <Popover open={pop === "labels"} onClose={() => setPop(null)} className="top-auto bottom-full mb-1">
+          <Popover open={pop === "labels"} onClose={() => setPop(null)}>
             <LabelPicker labels={labels} value={draft.labelIds} onChange={(ids) => set({ labelIds: ids })} onCreate={onCreateLabel} />
           </Popover>
         </span>
@@ -372,12 +489,12 @@ export function AnnotationEditor({
             {archived ? <ArchiveRestore size={17} /> : <Archive size={17} />}
           </ToolButton>
         )}
-        {(onDelete || onCopy) && (
+        {(onDelete || onCopy || onAction) && (
           <span className="relative">
             <ToolButton title="Mais" onClick={() => setPop(pop === "more" ? null : "more")}>
               <MoreVertical size={17} />
             </ToolButton>
-            <Popover open={pop === "more"} onClose={() => setPop(null)} className="top-auto bottom-full mb-1 w-48 py-1">
+            <Popover open={pop === "more"} onClose={() => setPop(null)} className="left-auto right-0 w-56 py-1">
               {onDelete && (
                 <MenuItem onClick={() => { setPop(null); onDelete(); }} icon={<Trash2 size={15} />}>
                   Excluir anotação
@@ -387,6 +504,19 @@ export function AnnotationEditor({
                 <MenuItem onClick={() => { setPop(null); onCopy(); }} icon={<Copy size={15} />}>
                   Fazer uma cópia
                 </MenuItem>
+              )}
+              {onAction && (
+                <>
+                  <MenuItem onClick={() => { setPop(null); onAction("activity"); }} icon={<CalendarPlus size={15} />}>
+                    Criar atividade
+                  </MenuItem>
+                  <MenuItem onClick={() => { setPop(null); onAction("todo"); }} icon={<ListTodo size={15} />}>
+                    {draft.kind === "list" ? "Mandar itens para o To Do" : "Mandar para o To Do"}
+                  </MenuItem>
+                  <MenuItem onClick={() => { setPop(null); onAction("card"); }} icon={<Plus size={15} />}>
+                    {draft.kind === "list" ? "Criar cartões" : "Criar cartão"}
+                  </MenuItem>
+                </>
               )}
             </Popover>
           </span>

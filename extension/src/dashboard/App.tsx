@@ -145,8 +145,11 @@ function Main() {
   }, [taskFromUrl]);
   // Clique no lembrete do To Do: ?todo=<id> abre a tarefa no To Do.
   const [todoFromUrl, setTodoFromUrl] = useState<string | null>(() => new URLSearchParams(location.search).get("todo"));
+  // Aviso do lembrete de uma anotação (?anotacao=<id>).
+  const [annotationFromUrl, setAnnotationFromUrl] = useState<string | null>(() => new URLSearchParams(location.search).get("anotacao"));
   useEffect(() => {
     if (todoFromUrl) setTab("todo");
+    if (annotationFromUrl) setTab("anotacoes");
   }, [todoFromUrl]);
   const todoBadge = useTodoBadge();
   const navItems = useMemo(() => NAV.map((i) => (i.id === "todo" ? { ...i, badge: todoBadge } : i)), [todoBadge]);
@@ -434,7 +437,13 @@ function Main() {
         ) : tab === "todo" ? (
           <TodoView openId={todoFromUrl} onOpened={() => setTodoFromUrl(null)} />
         ) : tab === "anotacoes" ? (
-          <AnnotationsView />
+          <AnnotationsView
+            openId={annotationFromUrl}
+            onOpened={() => {
+              setAnnotationFromUrl(null);
+              history.replaceState(null, "", location.pathname);
+            }}
+          />
         ) : tab === "contatos" ? (
           <PersonsView refreshKey={contactsKey} onOpen={setPersonOpen} onNew={() => setNewPerson(true)} />
         ) : tab === "organizacoes" ? (

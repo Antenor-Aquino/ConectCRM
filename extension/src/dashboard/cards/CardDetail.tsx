@@ -62,6 +62,7 @@ import { openCopilot } from "../copilot/CopilotPanel";
 import { DocumentsPanel } from "../documents/DocumentsPanel";
 import { LinkedTextarea } from "../ui/LinkedTextarea";
 import { NotesPanel } from "../ui/NotesPanel";
+import { AnnotationsView } from "../annotations/AnnotationsView";
 import type { VoiceActivity } from "../../lib/voiceActivity";
 import { TaskModal, type TaskRequest } from "../tasks/TaskModal";
 import { TaskRowActions } from "../tasks/TaskRowActions";
@@ -83,7 +84,7 @@ import { loadGfSettings } from "../../lib/finance/gfBridge";
 import { DraftScope, useDraft, useLeaveGuard } from "../ui/unsaved";
 import { useDrafts } from "../../lib/drafts";
 
-type Tab = "notas" | "tarefas" | "documentos" | "historico" | "financeiro";
+type Tab = "notas" | "tarefas" | "documentos" | "historico" | "financeiro" | "anotacoes";
 
 export type CardDetailMode = "drawer" | "full";
 
@@ -820,10 +821,11 @@ function CardDetailInner({
                 ["notas", "Notas"],
                 ["tarefas", "Atividades"],
                 ["documentos", "Documentos"],
+                ["anotacoes", "Anotações"],
                 ...(gfActive ? ([["financeiro", "Financeiro"]] as [Tab, string][]) : []),
               ] as [Tab, string][]
             ).map(([id, label]) => {
-              const count = counts && { historico: counts.history, notas: counts.notes, tarefas: counts.activities, documentos: counts.documents, financeiro: counts.finance || null }[id];
+              const count = counts && { historico: counts.history, notas: counts.notes, tarefas: counts.activities, documentos: counts.documents, financeiro: counts.finance || null, anotacoes: null }[id];
               const overdue = id === "tarefas" ? (counts?.activitiesOverdue ?? 0) : 0;
               const unsaved = drafts.some((d) => d.tab === (id === "notas" ? "notas" : id === "tarefas" ? "tarefas" : id));
               return (
@@ -890,6 +892,7 @@ function CardDetailInner({
             />
           </div>
           {tab === "documentos" && <DocumentsPanel type="deal" id={cardId} onChanged={recount} />}
+          {tab === "anotacoes" && <AnnotationsView embedded={{ dealId: cardId, dealTitle: card.title, pipelineId: card.pipeline_id }} />}
           {gfActive && tab === "financeiro" && (
             <FinanceTab
               key={financeKey}

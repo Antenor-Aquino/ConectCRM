@@ -166,6 +166,22 @@ export const DATA_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "buscar_anotacoes",
+    description:
+      "Lê as ANOTAÇÕES do próprio usuário (menu Anotações, estilo Google Keep): título, texto, itens de lista (abertos e concluídos), marcadores, cor, fixada/arquivada, " +
+      "vínculo com cartão/contato/organização e lembrete. Use para 'o que está pendente nas minhas anotações', 'o que anotei sobre X', listas de prospecção etc. " +
+      "Sem texto nem marcador, devolve as anotações ativas (fixadas primeiro).",
+    parameters: {
+      type: "object",
+      properties: {
+        texto: str("Palavras que a anotação precisa ter (título, texto, itens, marcadores ou vínculo) (opcional)"),
+        marcador: str("Nome (ou parte) do marcador (opcional)"),
+        arquivadas: { type: "boolean", description: "Incluir as arquivadas (padrão false)" },
+        limite: { type: "integer", description: "Máximo de anotações (1 a 50; padrão 30)" },
+      },
+    },
+  },
+  {
     name: "tickets_chatwoot",
     description:
       "Tickets de ativação abertos no Chatwoot pelos cartões (botão Ativação Chatwoot): quantos cartões têm ticket, quantos tickets, ativos e cancelados, " +
