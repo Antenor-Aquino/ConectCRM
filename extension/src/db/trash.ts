@@ -67,6 +67,8 @@ export const ENTITY_LABEL: Record<string, string> = {
   document: "Documento",
   todo_list: "Lista de tarefas",
   todo_task: "Tarefa (To Do)",
+  annotation: "Anotação",
+  annotation_label: "Marcador de anotações",
 };
 const KIND_LABEL: Record<string, string> = { deal: "Negócio", ticket: "Ticket", project: "Projeto" };
 
@@ -161,6 +163,19 @@ export function describe(db: DatabaseSync, entity: string, id: string): { title:
       break;
     case "todo_task":
       row = r("SELECT t.title, 'To Do · ' || COALESCE(l.name, 'Tarefas') AS detail FROM todo_task t LEFT JOIN todo_list l ON l.id = t.list_id WHERE t.id = ?");
+      break;
+    case "annotation": {
+      const a = one<{ title: string | null; body: string | null; item: string | null }>(
+        db,
+        "SELECT title, body, (SELECT text FROM annotation_item WHERE annotation_id = a.id ORDER BY position LIMIT 1) AS item FROM annotation a WHERE id = ?",
+        id,
+      );
+      const t = (a?.title || a?.body || a?.item || "").replace(/\s+/g, " ").trim();
+      row = { title: t.length > 80 ? `${t.slice(0, 80)}…` : t || "Anotação", detail: "Anotações" };
+      break;
+    }
+    case "annotation_label":
+      row = r("SELECT name AS title, 'Marcador das Anotações' AS detail FROM annotation_label WHERE id = ?");
       break;
   }
   return { title: row?.title || ENTITY_LABEL[entity] || "Registro", detail: row?.detail ?? null };
@@ -374,6 +389,8 @@ const OWNED_BY: Partial<Record<DataTable, string[]>> = {
   deal_org_link: ["deal_id", "organization_id"],
   deal_item: ["deal_id"],
   chatwoot_ticket: ["card_id"],
+  annotation_item: ["annotation_id"],
+  annotation_label_link: ["annotation_id", "label_id"],
   team_member: ["team_id"],
   person_organization: ["person_id", "organization_id"],
   entity_tag: ["tag_id"],

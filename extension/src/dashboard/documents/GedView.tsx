@@ -64,7 +64,7 @@ const SORT_LABEL: Record<NonNullable<DocumentFilter["sort"]>, string> = {
   valid_until: "Validade",
   size: "Tamanho",
 };
-const ENTITY_KEY = { deal: "dealId", activity: "activityId", person: "personId", organization: "organizationId", todo: "todoId" } as const;
+const ENTITY_KEY = { deal: "dealId", activity: "activityId", person: "personId", organization: "organizationId", todo: "todoId", annotation: "annotationId" } as const;
 
 function readUrlFilter(): Filter {
   if (!location.hash.startsWith("#ged?")) return {};
@@ -465,6 +465,7 @@ export function GedView({ onLocate }: { onLocate?: () => void } = {}) {
                     personId: undefined,
                     organizationId: undefined,
                     todoId: undefined,
+                    annotationId: undefined,
                     linkLabel: l?.label,
                     ...(l ? { [ENTITY_KEY[l.type]]: l.id } : {}),
                   })

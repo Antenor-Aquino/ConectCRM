@@ -24,6 +24,7 @@ import * as deals from "../db/deals";
 import * as docs from "../db/documents";
 import * as docBackup from "../db/documentBackup";
 import * as installation from "../db/installation";
+import * as annotations from "../db/annotations";
 import * as todo from "../db/todo";
 import * as folders from "../db/documentFolders";
 import * as series from "../db/activitySeries";
@@ -101,6 +102,9 @@ function assertEntityAccess(db: DatabaseSync, ctx: DbContext, type: docs.DocLink
   // Tarefa do To Do: só o dono.
   else if (type === "todo") {
     if (!one(db, "SELECT 1 FROM todo_task WHERE id = ? AND owner_id = ? AND deleted_at IS NULL", id, ctx.userId ?? "")) throw new ValidationError("Tarefa não encontrada.");
+  } else if (type === "annotation") {
+    // Anotação: só o dono.
+    if (!one(db, "SELECT 1 FROM annotation WHERE id = ? AND owner_id = ? AND deleted_at IS NULL", id, ctx.userId ?? "")) throw new ValidationError("Anotação não encontrada.");
   } else if (type !== "person" && type !== "organization") throw new ValidationError("Tipo de vínculo inválido.");
 }
 
@@ -688,6 +692,18 @@ export const methods = {
   "files.all": (db: DatabaseSync) => docs.allBlobs(db),
   "files.locateList": (db: DatabaseSync) => docs.locateBlobs(db),
   // To Do (spec 15): sempre do usuário da sessão.
+  // Anotações (spec 27): cada usuário só vê as próprias (conferido nas funções).
+  "annotations.list": (db: DatabaseSync, ctx: DbContext, p: annotations.AnnotationFilter = {}) => annotations.listAnnotations(db, ctx, p),
+  "annotations.get": (db: DatabaseSync, ctx: DbContext, p: Id) => annotations.getAnnotation(db, ctx, p.id) ?? null,
+  "annotations.create": (db: DatabaseSync, ctx: DbContext, p: annotations.AnnotationInput) => annotations.createAnnotation(db, ctx, p),
+  "annotations.update": (db: DatabaseSync, ctx: DbContext, p: Id & { patch: annotations.AnnotationInput }) => annotations.updateAnnotation(db, ctx, p.id, p.patch),
+  "annotations.reorder": (db: DatabaseSync, ctx: DbContext, p: { ids: string[] }) => annotations.reorderAnnotations(db, ctx, p.ids),
+  "annotations.duplicate": (db: DatabaseSync, ctx: DbContext, p: Id) => annotations.duplicateAnnotation(db, ctx, p.id),
+  "annotations.delete": (db: DatabaseSync, ctx: DbContext, p: Id) => annotations.deleteAnnotation(db, ctx, p.id),
+  "annotations.labels": (db: DatabaseSync, ctx: DbContext) => annotations.listAnnotationLabels(db, ctx),
+  "annotations.labelCreate": (db: DatabaseSync, ctx: DbContext, p: { name: string }) => annotations.createAnnotationLabel(db, ctx, p.name),
+  "annotations.labelRename": (db: DatabaseSync, ctx: DbContext, p: Id & { name: string }) => annotations.renameAnnotationLabel(db, ctx, p.id, p.name),
+  "annotations.labelDelete": (db: DatabaseSync, ctx: DbContext, p: Id) => annotations.deleteAnnotationLabel(db, ctx, p.id),
   "todo.lists": (db: DatabaseSync, ctx: DbContext) => ({ lists: todo.listTodoLists(db, ctx), groups: todo.listTodoGroups(db, ctx), counts: todo.todoCounts(db, ctx) }),
   "todo.groupCreate": (db: DatabaseSync, ctx: DbContext, p: { name: string; listIds?: string[] }) => todo.createTodoGroup(db, ctx, p),
   "todo.groupRename": (db: DatabaseSync, ctx: DbContext, p: Id & { name: string }) => todo.renameTodoGroup(db, ctx, p.id, p.name),

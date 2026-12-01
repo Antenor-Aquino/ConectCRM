@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, Sparkles, CalendarDays, Trash2, CircleCheck, Filter, ListTodo, FolderArchive, LineChart, Settings, User, Workflow } from "lucide-react";
+import { Building2, Sparkles, CalendarDays, Trash2, CircleCheck, Filter, ListTodo, FolderArchive, LineChart, Settings, StickyNote, User, Workflow } from "lucide-react";
 import { AppLayout, TopNavBar, cn, type TopNavItem } from "@tailadmin";
 import { call, DATA_CHANGED_EVENT, exportDatabase, systemCall, TRASH_EVENT } from "../rpc/client";
 import { checkAutoBackup, type AutoBackupCheck } from "../lib/autoBackup";
@@ -38,6 +38,7 @@ import { PersonsView } from "./contacts/PersonsView";
 import { TaskModal } from "./tasks/TaskModal";
 import { TasksView } from "./tasks/TasksView";
 import { TodoView } from "./todo/TodoView";
+import { AnnotationsView } from "./annotations/AnnotationsView";
 import { SessionProvider, useSession } from "./session";
 import { useLeaveGuard } from "./ui/unsaved";
 import { listDrafts } from "../lib/drafts";
@@ -52,6 +53,7 @@ const NAV: TopNavItem[] = [
   { id: "funis", label: "Funis", icon: <Filter /> },
   { id: "tarefas", label: "Atividades", icon: <CircleCheck /> },
   { id: "todo", label: "To Do", icon: <ListTodo /> },
+  { id: "anotacoes", label: "Anotações", icon: <StickyNote /> },
   { id: "contatos", label: "Contatos", icon: <User /> },
   { id: "organizacoes", label: "Organizações", icon: <Building2 /> },
   { id: "ged", label: "GED", icon: <FolderArchive /> },
@@ -431,6 +433,8 @@ function Main() {
           />
         ) : tab === "todo" ? (
           <TodoView openId={todoFromUrl} onOpened={() => setTodoFromUrl(null)} />
+        ) : tab === "anotacoes" ? (
+          <AnnotationsView />
         ) : tab === "contatos" ? (
           <PersonsView refreshKey={contactsKey} onOpen={setPersonOpen} onNew={() => setNewPerson(true)} />
         ) : tab === "organizacoes" ? (

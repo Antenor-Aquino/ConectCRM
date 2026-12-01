@@ -1,0 +1,145 @@
+// Peças da tela de Anotações: cores (as do Google Keep), imagem do GED,
+// paleta de cores e escolha de marcadores.
+import { useEffect, useState } from "react";
+import { Check, Plus, Search } from "lucide-react";
+import { cn } from "@tailadmin";
+import type { AnnotationColor, AnnotationImage, AnnotationLabel } from "../../db/annotations";
+import { fetchVersion } from "../../lib/documentFiles";
+import { normalizeText } from "../../lib/search";
+
+/** Cores do Keep: fundo no tema claro e no escuro. */
+export const COLORS: Record<AnnotationColor, { label: string; light: string; dark: string }> = {
+  default: { label: "Padrão", light: "#ffffff", dark: "#1d2939" },
+  coral: { label: "Coral", light: "#faafa8", dark: "#77172e" },
+  peach: { label: "Pêssego", light: "#f39f76", dark: "#692b17" },
+  sand: { label: "Areia", light: "#fff8b8", dark: "#7c4a03" },
+  mint: { label: "Menta", light: "#e2f6d3", dark: "#264d3b" },
+  sage: { label: "Sálvia", light: "#b4ddd3", dark: "#0c625d" },
+  fog: { label: "Névoa", light: "#d4e4ed", dark: "#256377" },
+  storm: { label: "Tempestade", light: "#aeccdc", dark: "#284255" },
+  dusk: { label: "Crepúsculo", light: "#d3bfdb", dark: "#472e5b" },
+  blossom: { label: "Flor", light: "#f6e2dd", dark: "#6c394f" },
+  clay: { label: "Argila", light: "#e9e3d4", dark: "#4b443a" },
+  chalk: { label: "Giz", light: "#efeff1", dark: "#232427" },
+};
+export const COLOR_KEYS = Object.keys(COLORS) as AnnotationColor[];
+
+/** Estilo do cartão na cor escolhida (o tema escuro usa a variante escura). */
+export function colorStyle(c: AnnotationColor): React.CSSProperties {
+  return { ["--note-bg" as string]: COLORS[c].light, ["--note-bg-dark" as string]: COLORS[c].dark };
+}
+export const NOTE_BG = "bg-[var(--note-bg)] dark:bg-[var(--note-bg-dark)]";
+
+export function ColorPalette({ value, onChange }: { value: AnnotationColor; onChange: (c: AnnotationColor) => void }) {
+  return (
+    <div className="grid grid-cols-6 gap-1.5 p-2" data-annotation-palette>
+      {COLOR_KEYS.map((c) => (
+        <button
+          key={c}
+          type="button"
+          title={COLORS[c].label}
+          aria-label={COLORS[c].label}
+          data-annotation-color={c}
+          onClick={() => onChange(c)}
+          style={colorStyle(c)}
+          className={cn(
+            NOTE_BG,
+            "flex h-7 w-7 items-center justify-center rounded-full border-2",
+            value === c ? "border-brand-500" : c === "default" ? "border-gray-300 dark:border-gray-600" : "border-transparent hover:border-gray-400",
+          )}
+        >
+          {value === c && <Check size={13} className="text-brand-600" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Marcar/desmarcar marcadores da anotação, com busca e "Criar". */
+export function LabelPicker({
+  labels,
+  value,
+  onChange,
+  onCreate,
+}: {
+  labels: AnnotationLabel[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+  onCreate: (name: string) => Promise<string | null>;
+}) {
+  const [q, setQ] = useState("");
+  const shown = labels.filter((l) => !q.trim() || normalizeText(l.name).includes(normalizeText(q)));
+  const exact = labels.some((l) => normalizeText(l.name) === normalizeText(q));
+  return (
+    <div className="w-60 p-2" data-annotation-labels>
+      <p className="px-1 pb-1 text-theme-sm font-medium text-gray-700 dark:text-gray-300">Marcar anotação</p>
+      <div className="relative mb-1">
+        <Search size={13} className="absolute left-2 top-2.5 text-gray-400" />
+        <input
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={async (e) => {
+            if (e.key === "Enter" && q.trim() && !exact) {
+              e.preventDefault();
+              const id = await onCreate(q.trim());
+              if (id) onChange([...value, id]);
+              setQ("");
+            }
+          }}
+          placeholder="Nome do marcador"
+          className="h-8 w-full rounded-md border border-gray-200 bg-transparent pl-7 pr-2 text-theme-sm focus:border-brand-300 focus:outline-none dark:border-gray-700"
+        />
+      </div>
+      <ul className="max-h-56 overflow-y-auto custom-scrollbar">
+        {shown.map((l) => (
+          <li key={l.id}>
+            <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5">
+              <input type="checkbox" checked={value.includes(l.id)} onChange={(e) => onChange(e.target.checked ? [...value, l.id] : value.filter((x) => x !== l.id))} />
+              <span className="truncate">{l.name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {q.trim() && !exact && (
+        <button
+          type="button"
+          className="mt-1 flex w-full items-center gap-1.5 rounded px-1 py-1 text-left text-theme-sm text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-500/10"
+          onClick={async () => {
+            const id = await onCreate(q.trim());
+            if (id) onChange([...value, id]);
+            setQ("");
+          }}
+        >
+          <Plus size={14} /> Criar “{q.trim()}”
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Imagem da anotação (guardada no GED). */
+export function AnnotationImageView({ image, className, onClick }: { image: AnnotationImage; className?: string; onClick?: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let objectUrl: string | null = null;
+    fetchVersion(image.version_id, "inline")
+      .then((f) => {
+        objectUrl = URL.createObjectURL(f.blob);
+        if (alive) setUrl(objectUrl);
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [image.version_id]);
+  if (failed) return <span className="block p-2 text-theme-xs text-gray-500">[imagem indisponível: {image.name}]</span>;
+  return url ? (
+    <img src={url} alt={image.name} title={image.name} onClick={onClick} className={cn("block w-full object-cover", onClick && "cursor-zoom-in", className)} data-annotation-image />
+  ) : (
+    <span className={cn("block h-28 w-full animate-pulse bg-black/5", className)} />
+  );
+}
