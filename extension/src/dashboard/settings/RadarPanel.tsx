@@ -286,18 +286,23 @@ export function RadarPanel() {
         {duplicados.length > 0 && (
           <div className="space-y-3 rounded-lg border border-yellow-300 bg-yellow-50 p-3 dark:border-yellow-500/40 dark:bg-yellow-500/10" data-radar-duplicados>
             <p className="font-medium text-yellow-900 dark:text-yellow-200">
-              {duplicados.length} cartão(ões) do Radar parecido(s) com cartões que você já tinha. Juntar?
+              {duplicados.length} cartão(ões) do Radar repetido(s) ou parecido(s) com outro cartão. Juntar?
             </p>
             {duplicados.map((d) => (
               <div key={d.dealId} className="space-y-2 rounded-lg bg-white p-3 dark:bg-gray-900" data-radar-duplicado={d.dealId}>
                 <p>
                   <b>{d.titulo}</b> <span className="text-theme-xs text-gray-500">({d.funil} › {d.etapa}, criado pelo Radar)</span>
+                  {d.mesmoPedido && (
+                    <span className="block text-theme-xs text-yellow-800 dark:text-yellow-300" data-radar-mesmo-pedido>
+                      O portal publicou mais de um orçamento para este pedido e cada um virou um cartão. Junte no cartão mais antigo para acompanhar tudo num só.
+                    </span>
+                  )}
                 </p>
                 <ul className="space-y-1 text-theme-xs text-gray-600 dark:text-gray-400">
                   {d.cartoes.map((c) => (
                     <li key={c.id} className="flex flex-wrap items-center gap-2">
                       <span>
-                        <b>{c.titulo}</b> ({c.funil} › {c.etapa}) · {c.score}% parecido
+                        <b>{c.titulo}</b> ({c.funil} › {c.etapa}) · {d.mesmoPedido ? "mesmo pedido, criado antes" : `${c.score}% parecido`}
                       </span>
                       <TaButton size="sm" variant="outline" disabled={!!busy} onClick={() => void resolver(d.dealId, { juntarEm: c.id })}>
                         Juntar neste cartão
