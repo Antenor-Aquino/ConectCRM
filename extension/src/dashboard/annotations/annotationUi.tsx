@@ -32,7 +32,7 @@ export const NOTE_BG = "bg-[var(--note-bg)] dark:bg-[var(--note-bg-dark)]";
 
 export function ColorPalette({ value, onChange }: { value: AnnotationColor; onChange: (c: AnnotationColor) => void }) {
   return (
-    <div className="grid grid-cols-6 gap-1.5 p-2" data-annotation-palette>
+    <div className="grid w-max grid-cols-6 gap-1.5 p-2" data-annotation-palette>
       {COLOR_KEYS.map((c) => (
         <button
           key={c}
@@ -44,7 +44,7 @@ export function ColorPalette({ value, onChange }: { value: AnnotationColor; onCh
           style={colorStyle(c)}
           className={cn(
             NOTE_BG,
-            "flex h-7 w-7 items-center justify-center rounded-full border-2",
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2",
             value === c ? "border-brand-500" : c === "default" ? "border-gray-300 dark:border-gray-600" : "border-transparent hover:border-gray-400",
           )}
         >

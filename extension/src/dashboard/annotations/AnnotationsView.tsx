@@ -538,7 +538,7 @@ function AnnotationCard({
       data-annotation={a.title || a.body?.slice(0, 30) || a.id}
       className={cn(
         NOTE_BG,
-        "group relative mb-4 break-inside-avoid overflow-hidden rounded-lg border border-gray-200 transition-shadow hover:shadow-theme-md dark:border-gray-700",
+        "group relative mb-4 break-inside-avoid rounded-lg border border-gray-200 transition-shadow hover:shadow-theme-md dark:border-gray-700",
         a.color !== "default" && "border-transparent",
         dragging && "opacity-40",
         highlight && "ring-2 ring-brand-400",
@@ -546,7 +546,7 @@ function AnnotationCard({
       )}
     >
       {a.images.length > 0 && (
-        <div className={cn("grid gap-0.5", a.images.length > 1 && "grid-cols-2")} onClick={onOpen}>
+        <div className={cn("grid gap-0.5 overflow-hidden rounded-t-lg", a.images.length > 1 && "grid-cols-2")} onClick={onOpen}>
           {a.images.slice(0, 4).map((im) => (
             <AnnotationImageView key={im.id} image={im} className="max-h-60 cursor-pointer" />
           ))}
