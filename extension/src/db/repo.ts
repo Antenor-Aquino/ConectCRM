@@ -64,6 +64,10 @@ export const DATA_TABLES = [
   "nfse_draft",
   "payment_charge",
   "chatwoot_ticket",
+  "annotation",
+  "annotation_item",
+  "annotation_label",
+  "annotation_label_link",
 ] as const;
 export type DataTable = (typeof DATA_TABLES)[number];
 

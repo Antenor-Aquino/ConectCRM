@@ -14,8 +14,8 @@ import { many, one, run, withTransaction, type DatabaseSync, type SqlValue } fro
 import { getEntityTags, setEntityTags } from "./tags";
 import type { Viewer } from "./users";
 
-export type DocLinkType = "person" | "organization" | "deal" | "activity" | "todo";
-export const DOC_LINK_TYPES: DocLinkType[] = ["deal", "activity", "person", "organization", "todo"];
+export type DocLinkType = "person" | "organization" | "deal" | "activity" | "todo" | "annotation";
+export const DOC_LINK_TYPES: DocLinkType[] = ["deal", "activity", "person", "organization", "todo", "annotation"];
 
 export interface DocLinkRef {
   type: DocLinkType;
@@ -219,7 +219,9 @@ export function contextLinks(db: DatabaseSync, type: DocLinkType, id: string): D
   return out;
 }
 
-const LINK_TABLE: Record<DocLinkType, string> = { person: "person", organization: "organization", deal: "deal", activity: "activity", todo: "todo_task" };
+const LINK_TABLE: Record<DocLinkType, string> = { person: "person", organization: "organization", deal: "deal", activity: "activity", todo: "todo_task", annotation: "annotation" };
+/** Coluna com o nome do registro vinculado. */
+const LINK_NAME: Record<DocLinkType, string> = { person: "name", organization: "name", deal: "title", activity: "title", todo: "title", annotation: "COALESCE(title, 'Anotação')" };
 
 function checkLinkTarget(db: DatabaseSync, l: DocLinkRef): void {
   if (!DOC_LINK_TYPES.includes(l.type)) throw new ValidationError("Tipo de vínculo inválido.");
@@ -583,6 +585,7 @@ export interface DocumentFilter {
   organizationId?: string;
   /** Tarefa do To Do (fase 6). */
   todoId?: string;
+  annotationId?: string;
   uploadedBy?: string;
   /** Envio: AAAA-MM-DD (inclusive). */
   from?: string;
@@ -687,6 +690,7 @@ function documentWhere(db: DatabaseSync, f: DocumentFilter): { sql: string; para
   if (f.personId) linked("person", f.personId);
   if (f.organizationId) linked("organization", f.organizationId);
   if (f.todoId) linked("todo", f.todoId);
+  if (f.annotationId) linked("annotation", f.annotationId);
   if (f.pipelineId) {
     add(
       "EXISTS (SELECT 1 FROM document_link l JOIN deal x ON x.id = l.entity_id WHERE l.document_id = d.id AND l.deleted_at IS NULL AND l.entity_type = 'deal' AND x.pipeline_id = ?)",
@@ -770,7 +774,7 @@ export function listDocuments(db: DatabaseSync, f: DocumentFilter = {}): { items
 
 /** Documentos de um cadastro (abas Documentos). */
 export function documentsFor(db: DatabaseSync, type: DocLinkType, id: string, viewer?: Viewer | null): DocumentListItem[] {
-  const key = { deal: "dealId", activity: "activityId", person: "personId", organization: "organizationId", todo: "todoId" }[type] as "dealId";
+  const key = { deal: "dealId", activity: "activityId", person: "personId", organization: "organizationId", todo: "todoId", annotation: "annotationId" }[type] as "dealId";
   return listDocuments(db, { [key]: id, viewer, limit: 500, sort: "created_at" }).items;
 }
 
@@ -976,6 +980,7 @@ const LINK_LABEL: Record<DocLinkType, { to: string; from: string }> = {
   person: { to: "ao contato", from: "do contato" },
   organization: { to: "à organização", from: "da organização" },
   todo: { to: "à tarefa do To Do", from: "da tarefa do To Do" },
+  annotation: { to: "à anotação", from: "da anotação" },
 };
 const FIELD_LABEL: Record<string, string> = {
   name: "Nome",
@@ -1001,7 +1006,7 @@ export function documentAudit(db: DatabaseSync, id: string): AuditEntry[] {
     v ? `“${one<{ name: string }>(db, "SELECT name FROM document_folder WHERE id = ?", String(v))?.name ?? "pasta excluída"}”` : "Sem pasta";
   const linkLabel = (type: DocLinkType, eid: string, dir: "to" | "from") => {
     const table = LINK_TABLE[type];
-    const col = type === "deal" || type === "activity" || type === "todo" ? "title" : "name";
+    const col = LINK_NAME[type];
     return `${LINK_LABEL[type][dir]} ${one<{ n: string }>(db, `SELECT ${col} AS n FROM ${table} WHERE id = ?`, eid)?.n ?? "(excluído)"}`;
   };
   const out: AuditEntry[] = [];
@@ -1188,7 +1193,7 @@ export function describeLinks(db: DatabaseSync, refs: DocLinkRef[]): DocLink[] {
       );
       return d ? [{ ...r, label: d.title, pipeline_id: d.pipeline_id, sub: d.sub }] : [];
     }
-    const col = r.type === "activity" || r.type === "todo" ? "title" : "name";
+    const col = LINK_NAME[r.type];
     const row = one<{ n: string }>(db, `SELECT ${col} AS n FROM ${LINK_TABLE[r.type]} WHERE id = ? AND deleted_at IS NULL`, r.id);
     return row ? [{ ...r, label: row.n, pipeline_id: null, sub: null }] : [];
   });
