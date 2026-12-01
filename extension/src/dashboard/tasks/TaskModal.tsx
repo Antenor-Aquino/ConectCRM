@@ -47,6 +47,8 @@ import { Switch } from "../ui/Switch";
 import { UnsavedDialog, useDraft } from "../ui/unsaved";
 import { LeadTimeInput } from "../ui/LeadTimeInput";
 import { loadSenders, type WhatsAppSender } from "../../lib/whatsappSenders";
+import { normalizeText } from "../../lib/search";
+import type { VoiceActivity } from "../../lib/voiceActivity";
 import { LinkedTextarea } from "../ui/LinkedTextarea";
 import { RecurrenceEditor, ScopeDialog, type Scope } from "./RecurrenceEditor";
 import { describeRule, type RecurrenceRule } from "../../lib/recurrence";
@@ -67,6 +69,8 @@ export interface TaskRequest {
   copyFrom?: string;
   /** Vem de uma tarefa do To Do ("Criar atividade no CRM"): título, descrição e dia já preenchidos. */
   fromTodo?: { title: string; description?: string | null; dueDate?: string | null };
+  /** Pedido por voz na nota do cartão: tipo, título, data/hora e lembrete do contato já preenchidos. */
+  voice?: VoiceActivity;
 }
 
 // "Vinculado a": cartão (negócio, ticket, etapa de projeto) ou contato. O id
@@ -163,8 +167,9 @@ export function TaskModal({
   /** Na tela de edição: abre a cópia no lugar. */
   const [duplicating, setDuplicating] = useState(false);
   const [existing, setExisting] = useState<Activity | null>(null);
-  const [title, setTitle] = useState(request.fromTodo?.title ?? "");
-  const [description, setDescription] = useState(request.fromTodo?.description ?? "");
+  const voice = request.voice;
+  const [title, setTitle] = useState(voice?.title ?? request.fromTodo?.title ?? "");
+  const [description, setDescription] = useState(voice?.description ?? request.fromTodo?.description ?? "");
   const [inTodo, setInTodo] = useState<string | null>(null);
   /** Já digitou algo: o carregamento (que pode chegar depois) não apaga o título/descrição. */
   const typed = useRef(false);
@@ -172,6 +177,7 @@ export function TaskModal({
   const [typeId, setTypeId] = useState("");
   const [ownerId, setOwnerId] = useState<string | null>(user.id);
   const [when, setWhen] = useState(() => {
+    if (voice) return new Date(voice.when);
     const d = new Date();
     d.setSeconds(0, 0);
     // Da tarefa do To Do com vencimento em outro dia: começa às 09:00 desse dia.
@@ -188,7 +194,7 @@ export function TaskModal({
   /** Arquivos escolhidos antes de salvar uma tarefa nova. */
   const [pending, setPending] = useState<File[]>([]);
   const [uploadAfter, setUploadAfter] = useState<{ taskId: string; files: File[] } | null>(null);
-  const [duration, setDuration] = useState(5);
+  const [duration, setDuration] = useState(voice?.durationMin ?? 5);
   const [reminders, setReminders] = useState<ReminderRule[]>([]);
   const [notify, setNotify] = useState<NotifySettings | null>(null);
   const [deliveries, setDeliveries] = useState<Awaited<ReturnType<typeof call<"notifications.forActivity">>>>([]);
@@ -234,8 +240,10 @@ export function TaskModal({
   useEffect(() => {
     void call("activityTypes.list", {}).then((list) => {
       setTypes(list);
-      const preferred = request.meeting ? list.find((t) => t.is_meeting) : list.find((t) => t.name === "Tarefa");
+      const preferred = (voice?.typeId ? list.find((t) => t.id === voice.typeId) : undefined) ?? (request.meeting ? list.find((t) => t.is_meeting) : list.find((t) => t.name === "Tarefa"));
       setTypeId((cur) => cur || (preferred ?? list[0])?.id || "");
+      // Reunião pedida por voz sem duração dita: 60 min, como as outras reuniões.
+      if (voice && voice.durationMin == null && preferred?.is_meeting) setDuration(60);
       if (request.meeting && !request.id) {
         setDuration(60);
         setWhen(() => {
@@ -248,7 +256,7 @@ export function TaskModal({
     void loadNotifySettings(user.id).then((n) => {
       setNotify(activeSettings(n));
       if (!sourceId) setReminders(n.defaults);
-      setContact((c) => (c.template ? c : { ...c, template: n.contact.template, minutesBefore: n.contact.minutes, senderId: n.contact.senderId }));
+      setContact((c) => (c.template ? c : { ...c, template: n.contact.template, minutesBefore: voice?.minutesBefore ?? n.contact.minutes, senderId: n.contact.senderId }));
     });
     void loadSenders(user.id).then((r) => setAutoSenders(r.senders.filter((x) => x.via === "zapi" || x.via === "web")));
     if (request.dealId) {
@@ -426,7 +434,13 @@ export function TaskModal({
           attachments: parseAttachments(c.current.attachments),
         });
       } else {
-        setContact((x) => (x.personId && c.recipients.some((r) => r.id === x.personId) ? x : { ...x, personId: c.recipients.find((r) => r.phone)?.id ?? c.recipients[0]?.id ?? "" }));
+        // Pedido por voz: quem recebe é o contato dito no áudio (com celular), senão o primeiro com celular.
+        const said = voice?.contactName ? normalizeText(voice.contactName) : "";
+        const named = said ? c.recipients.find((r) => r.phone && (normalizeText(r.name).includes(said) || said.includes(normalizeText(r.name).split(" ")[0] ?? "-"))) : undefined;
+        setContact((x) =>
+          named ? { ...x, personId: named.id } : x.personId && c.recipients.some((r) => r.id === x.personId) ? x : { ...x, personId: c.recipients.find((r) => r.phone)?.id ?? c.recipients[0]?.id ?? "" },
+        );
+        if (voice?.whatsapp && c.recipients.some((r) => r.phone)) setContactOn(true);
       }
     });
   }, [loaded, link?.id, personForContact, sourceId, contactRev]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -632,6 +646,13 @@ export function TaskModal({
         onInputCapture={markTouched}
         onChangeCapture={markTouched}
       >
+      {voice && !request.id && (
+        <p className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-theme-xs text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" data-voice-activity>
+          Preenchida pelo áudio da nota: confira o tipo, a data e a hora antes de salvar.
+          {!voice.timeGiven && " A hora não foi dita no áudio: ficou 09:00."}
+          {voice.whatsapp && contactCtx && !withPhone.length && " Foi pedido lembrete pelo WhatsApp, mas o contato do cartão não tem celular cadastrado."}
+        </p>
+      )}
       {askScope && (
         <ScopeDialog
           action={askScope}

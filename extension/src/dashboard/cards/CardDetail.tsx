@@ -62,6 +62,7 @@ import { openCopilot } from "../copilot/CopilotPanel";
 import { DocumentsPanel } from "../documents/DocumentsPanel";
 import { LinkedTextarea } from "../ui/LinkedTextarea";
 import { NotesPanel } from "../ui/NotesPanel";
+import type { VoiceActivity } from "../../lib/voiceActivity";
 import { TaskModal, type TaskRequest } from "../tasks/TaskModal";
 import { TaskRowActions } from "../tasks/TaskRowActions";
 import { DocumentViewer } from "../documents/DocumentViewer";
@@ -160,6 +161,8 @@ function CardDetailInner({
   // Origem aberta a partir do histórico.
   const [noteFocus, setNoteFocus] = useState<string | null>(null);
   const [taskOpen, setTaskOpen] = useState<string | null>(null);
+  /** Atividade pedida por voz na nota: abre a tela preenchida para confirmar. */
+  const [voiceTask, setVoiceTask] = useState<VoiceActivity | null>(null);
   const [docOpen, setDocOpen] = useState<string | null>(null);
   const [itemsOpen, setItemsOpen] = useState(false);
   const [lostOpen, setLostOpen] = useState(false);
@@ -871,6 +874,7 @@ function CardDetailInner({
                 recount();
               }}
               highlightId={noteFocus}
+              onVoiceActivity={setVoiceTask}
             />
           </div>
           <div hidden={tab !== "tarefas"}>
@@ -931,6 +935,17 @@ function CardDetailInner({
           onSaved={() => {
             setTaskOpen(null);
             setOpenedTaskMin(false);
+            void load();
+            onChanged();
+          }}
+        />
+      )}
+      {voiceTask && (
+        <TaskModal
+          request={{ dealId: cardId, voice: voiceTask }}
+          onClose={() => setVoiceTask(null)}
+          onSaved={() => {
+            setVoiceTask(null);
             void load();
             onChanged();
           }}

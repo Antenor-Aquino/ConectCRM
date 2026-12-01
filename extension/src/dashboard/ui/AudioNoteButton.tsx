@@ -5,19 +5,24 @@ import { Loader2, Mic, Square } from "lucide-react";
 import { AI_LABELS, AI_TRANSCRIBES, aiConfigured, loadAiSettings, type AiSettings } from "../../lib/ai";
 import { errorText } from "../../lib/errors";
 import { dictateNote, NOTE_AUDIO_MAX_SECONDS } from "../../lib/noteDictation";
+import { call } from "../../rpc/client";
+import { extractVoiceActivity, type VoiceActivity } from "../../lib/voiceActivity";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export function AudioNoteButton({
   onText,
   onError,
+  detectActivity = false,
 }: {
-  /** Texto pronto (ajustado pela IA) e o áudio gravado. */
-  onText: (text: string, audio: File, info: { polished: boolean; raw: string }) => void;
+  /** Texto pronto (ajustado pela IA), o áudio gravado e a atividade pedida por voz (se houver). */
+  onText: (text: string, audio: File, info: { polished: boolean; raw: string; activity: VoiceActivity | null }) => void;
+  /** Procura no áudio um pedido de atividade ("gerar uma atividade para…"). */
+  detectActivity?: boolean;
   onError: (message: string | null) => void;
 }) {
   const [ai, setAi] = useState<AiSettings | null>(null);
-  const [state, setState] = useState<"idle" | "recording" | "working">("idle");
+  const [state, setState] = useState<"idle" | "recording" | "working" | "activity">("idle");
   const [seconds, setSeconds] = useState(0);
   const rec = useRef<MediaRecorder | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -68,9 +73,15 @@ export function AudioNoteButton({
       setState("working");
       try {
         const out = await dictateNote(ai!, blob);
+        let activity: VoiceActivity | null = null;
+        if (detectActivity) {
+          setState("activity");
+          const types = (await call("activityTypes.list", {}).catch(() => [])).map((t) => ({ id: t.id, name: t.name }));
+          activity = await extractVoiceActivity(ai!, `${out.text}\n\n${out.raw}`, types);
+        }
         const stamp = new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(/[/:]/g, "-");
         const ext = mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm";
-        onText(out.text, new File([blob], `Áudio da nota ${stamp}.${ext}`, { type: mime }), { polished: out.polished, raw: out.raw });
+        onText(out.text, new File([blob], `Áudio da nota ${stamp}.${ext}`, { type: mime }), { polished: out.polished, raw: out.raw, activity });
       } catch (e) {
         onError(errorText(e));
       } finally {
@@ -102,10 +113,10 @@ export function AudioNoteButton({
         Gravando {mmss(seconds)} <Square size={11} className="fill-current" />
       </button>
     );
-  if (state === "working")
+  if (state === "working" || state === "activity")
     return (
       <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-brand-600" data-note-audio-working>
-        <Loader2 size={13} className="animate-spin" /> Transcrevendo e ajustando…
+        <Loader2 size={13} className="animate-spin" /> {state === "activity" ? "Procurando pedido de atividade…" : "Transcrevendo e ajustando…"}
       </span>
     );
   return (
