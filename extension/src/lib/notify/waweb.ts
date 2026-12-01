@@ -6,7 +6,7 @@
 const WA_URL = "https://web.whatsapp.com/*";
 const LIB = "vendor/wppconnect-wa.js";
 /** Versão de public/vendor/wppconnect-wa.js (a aba com outra versão é recarregada). */
-export const WA_JS_VERSION = "4.8.0";
+export const WA_JS_VERSION = "4.8.5";
 
 /** "(41) 99999-8888" → "5541999998888" (sem o 55, assume Brasil). */
 export function waDigits(phone: string): string {
