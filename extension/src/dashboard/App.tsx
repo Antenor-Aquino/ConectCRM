@@ -39,6 +39,7 @@ import { TaskModal } from "./tasks/TaskModal";
 import { TasksView } from "./tasks/TasksView";
 import { TodoView } from "./todo/TodoView";
 import { firstVisibleTab, MENUS_CHANGED_EVENT, type MenuId } from "../lib/menus";
+import type { NotificationLink } from "../lib/notifications";
 import { AnnotationsView } from "./annotations/AnnotationsView";
 import { SessionProvider, useSession } from "./session";
 import { useLeaveGuard } from "./ui/unsaved";
@@ -177,6 +178,13 @@ function Main() {
     if (!id) return;
     void call("cards.get", { id }).then((c) => c && openCardFrom(c.pipeline_id, c.id));
   }, []);
+  // Aviso do Radar etc. que leva a uma seção de Configurações: ?config=<seção>.
+  useEffect(() => {
+    const sec = new URLSearchParams(location.search).get("config");
+    if (!sec) return;
+    setSettingsSection(sec as SettingsSection);
+    goTab("configuracoes");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Popup → "Abrir no CRM" com esta aba já aberta: abre o cartão aqui (sem nova aba).
   const openCardRef = useRef<(pipelineId: string, cardId: string) => void>(() => {});
   useEffect(() => {
@@ -259,6 +267,26 @@ function Main() {
       if (!pipelines.some((p) => p.id === pipelineId)) void reload();
     });
   openCardRef.current = openCardFrom;
+  /** Clique numa notificação do sino: vai direto ao cartão, atividade, tarefa, anotação ou configuração. */
+  const openNotification = (link: NotificationLink) => {
+    if (link.type === "card") void call("cards.get", { id: link.id }).then((c) => c && openCardFrom(c.pipeline_id, c.id));
+    else if (link.type === "card-title")
+      void call("cards.search", { search: link.id, limit: 20 }).then((l) => {
+        const c = l.find((x) => x.title === link.id) ?? l[0];
+        if (c) openNotification({ type: "card", id: c.id });
+      });
+    else if (link.type === "activity") setTaskOpen(link.id);
+    else if (link.type === "todo") {
+      setTodoFromUrl(link.id);
+      setTab("todo");
+    } else if (link.type === "annotation") {
+      setAnnotationFromUrl(link.id);
+      setTab("anotacoes");
+    } else {
+      setSettingsSection(link.id as SettingsSection);
+      setTab("configuracoes");
+    }
+  };
 
   const reload = useCallback(async () => {
     try {
@@ -374,7 +402,7 @@ function Main() {
                   <Sparkles size={16} /> <span className="hidden 2xl:inline">Copiloto</span>
                 </button>
                 )}
-                {shown("notificacoes") && <NotificationBell />}
+                {shown("notificacoes") && <NotificationBell onOpen={openNotification} />}
                 {shown("agenda") && shown("tarefas") && (
                 <button
                   type="button"

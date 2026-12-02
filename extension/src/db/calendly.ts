@@ -39,7 +39,7 @@ export interface CalendlyImportResult {
   created: number;
   updated: number;
   canceled: number;
-  items: { kind: "created" | "updated" | "canceled"; title: string; when: string }[];
+  items: { kind: "created" | "updated" | "canceled"; title: string; when: string; activityId?: string }[];
 }
 
 const CANCELED_PREFIX = "Cancelada: ";
@@ -106,7 +106,7 @@ export function importCalendlyBookings(db: DatabaseSync, ctx: DbContext, booking
         const prefix = b.invitee.rescheduled ? RESCHEDULED_PREFIX : CANCELED_PREFIX;
         updateActivity(db, ctx, act.id, { title: prefix + act.title, done: true });
         out.canceled++;
-        out.items.push({ kind: "canceled", title: prefix + act.title, when: b.start });
+        out.items.push({ kind: "canceled", title: prefix + act.title, when: b.start, activityId: act.id });
         continue;
       }
       if (act) {
@@ -115,7 +115,7 @@ export function importCalendlyBookings(db: DatabaseSync, ctx: DbContext, booking
         if (act.due_at !== new Date(b.start).toISOString()) {
           updateActivity(db, ctx, act.id, { dueAt: b.start, durationMin: minutesBetween(b.start, b.end) });
           out.updated++;
-          out.items.push({ kind: "updated", title: act.title, when: b.start });
+          out.items.push({ kind: "updated", title: act.title, when: b.start, activityId: act.id });
         }
         continue;
       }
@@ -138,7 +138,7 @@ export function importCalendlyBookings(db: DatabaseSync, ctx: DbContext, booking
         });
         linkRef(db, ctx, b.eventUri, own.id);
         out.created++;
-        out.items.push({ kind: "created", title: own.title, when: b.start });
+        out.items.push({ kind: "created", title: own.title, when: b.start, activityId: own.id });
         continue;
       }
       let personId = findPerson(db, b.invitee.email);
@@ -173,7 +173,7 @@ export function importCalendlyBookings(db: DatabaseSync, ctx: DbContext, booking
       if (dealId && personId) updateRow(db, ctx, "activity", id, { person_id: personId });
       linkRef(db, ctx, b.eventUri, id);
       out.created++;
-      out.items.push({ kind: "created", title, when: b.start });
+      out.items.push({ kind: "created", title, when: b.start, activityId: id });
     }
   });
   return out;

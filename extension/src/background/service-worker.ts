@@ -416,9 +416,9 @@ async function runContactMessages(userId: string | null): Promise<void> {
       }
       await rpc("contactMessages.record", { id: job.id, ok: !error, text: job.text, error, files: sentFiles }, userId);
       if (error) {
-        chromeNotify(`notify:contato-${job.id}`, `Lembrete para ${job.personName} não foi enviado`, `${job.title}: ${error}`, false, "overdue");
-        await addNotification({ kind: "error", title: `Lembrete para ${job.personName} não foi enviado`, message: `${job.title}: ${error}` });
-      } else await addNotification({ kind: "info", title: `Lembrete enviado para ${job.personName}`, message: job.title });
+        chromeNotify(`task:${job.activityId}`, `Lembrete para ${job.personName} não foi enviado`, `${job.title}: ${error}`, false, "overdue");
+        await addNotification({ kind: "error", title: `Lembrete para ${job.personName} não foi enviado`, message: `${job.title}: ${error}`, link: { type: "activity", id: job.activityId } });
+      } else await addNotification({ kind: "info", title: `Lembrete enviado para ${job.personName}`, message: job.title, link: { type: "activity", id: job.activityId } });
     }
   } finally {
     sendingContacts = false;
@@ -433,7 +433,7 @@ async function runTodoReminders(userId: string | null): Promise<void> {
     const late = Date.now() - new Date(r.remind_at).getTime() > 5 * 60_000;
     const when = new Date(r.remind_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     chromeNotify(`todo:${r.id}`, `To Do: ${r.title}`, `${r.list_name ?? "Tarefas"}${late ? ` · lembrete de ${when}` : ""}`, true);
-    await addNotification({ kind: "info", title: `To Do: ${r.title}`, message: r.list_name ?? "Tarefas" });
+    await addNotification({ kind: "info", title: `To Do: ${r.title}`, message: r.list_name ?? "Tarefas", link: { type: "todo", id: r.id } });
   }
 }
 
@@ -456,13 +456,13 @@ async function runAnnotationReminders(userId: string | null): Promise<void> {
   for (const r of due) {
     const sub = [r.link, r.preview.split("\n").slice(0, 3).join(" · ")].filter(Boolean).join(" — ");
     chromeNotify(`anot:${r.id}`, `Anotação: ${r.title}`, sub || "Lembrete da anotação", true);
-    await addNotification({ kind: "info", title: `Anotação: ${r.title}`, message: sub });
+    await addNotification({ kind: "info", title: `Anotação: ${r.title}`, message: sub, link: { type: "annotation", id: r.id } });
     if (r.remind_whatsapp) {
       try {
         if (!channelReady(s, "whatsapp")) throw new Error("Configure o seu WhatsApp em Configurações → Notificações.");
         await sendUserWhatsApp(s, userId, [`🔔 Lembrete da anotação: ${r.title}`, r.link ? `Vinculada a: ${r.link}` : "", r.preview].filter(Boolean).join("\n"));
       } catch (e) {
-        await addNotification({ kind: "error", title: "Lembrete da anotação não foi para o WhatsApp", message: `${r.title}: ${e instanceof Error ? e.message : String(e)}` });
+        await addNotification({ kind: "error", title: "Lembrete da anotação não foi para o WhatsApp", message: `${r.title}: ${e instanceof Error ? e.message : String(e)}`, link: { type: "annotation", id: r.id } });
       }
     }
   }
@@ -493,8 +493,8 @@ async function syncCalendly(userId: string | null, force = false): Promise<Calen
     for (const it of r.items) {
       const when = new Date(it.when).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       const title = it.kind === "created" ? "Nova reunião pelo Calendly" : it.kind === "updated" ? "Reunião remarcada no Calendly" : "Reunião cancelada no Calendly";
-      chromeNotify(`notify:calendly-${Date.now()}-${Math.random()}`, title, `${it.title} · ${when}`, false);
-      await addNotification({ kind: "info", title, message: `${it.title} · ${when}` });
+      chromeNotify(it.activityId ? `task:${it.activityId}` : `notify:calendly-${Date.now()}-${Math.random()}`, title, `${it.title} · ${when}`, false);
+      await addNotification({ kind: "info", title, message: `${it.title} · ${when}`, ...(it.activityId ? { link: { type: "activity" as const, id: it.activityId } } : {}) });
     }
     return r;
   } catch (e) {
@@ -544,8 +544,8 @@ async function syncRadarBg(userId: string | null, force = false): Promise<RadarS
     const novosParecidos = r.parecidos.filter((p) => !s.parecidos.some((x) => x.id === p.id));
     if (novosParecidos.length) {
       const msg = `${novosParecidos.length} orçamento(s) parecido(s) com cartões que já existem. Confirme em Configurações → Integrações → Radar.`;
-      chromeNotify(`notify:radar-parecidos-${Date.now()}`, "Radar: confirmar antes de criar", msg, false);
-      await addNotification({ kind: "info", title: "Radar: confirmar antes de criar", message: msg });
+      chromeNotify("cfg:integracoes", "Radar: confirmar antes de criar", msg, false);
+      await addNotification({ kind: "info", title: "Radar: confirmar antes de criar", message: msg, link: { type: "settings", id: "integracoes" } });
     }
     if (r.convertidos) {
       const msg = `${r.convertidos} cartão(ões) que o Radar tinha fechado voltaram para Pendente, para a sua avaliação.`;
@@ -560,8 +560,9 @@ async function syncRadarBg(userId: string | null, force = false): Promise<RadarS
     } else {
       for (const it of r.items) {
         const title = RADAR_TITLES[it.kind] ?? "Radar Caixa Escolar MG";
-        chromeNotify(`notify:radar-${Date.now()}-${Math.random()}`, title, it.title, false);
-        await addNotification({ kind: "info", title, message: it.title });
+        // Clicar (no balão, na janela de aviso ou no sino) abre o cartão.
+        chromeNotify(`card:${it.dealId}`, title, it.title, false);
+        await addNotification({ kind: "info", title, message: it.title, link: { type: "card", id: it.dealId } });
       }
     }
     return r;
@@ -612,7 +613,12 @@ async function runNotifications(): Promise<void> {
             job.kind === "reminder",
             job.kind === "overdue" ? "overdue" : job.kind === "digest" ? "digest" : "reminder",
           );
-          await addNotification({ kind: job.kind === "overdue" ? "error" : "info", title: job.title, message: rest.join(" · ") });
+          await addNotification({
+            kind: job.kind === "overdue" ? "error" : "info",
+            title: job.title,
+            message: rest.join(" · "),
+            ...(job.activityId ? { link: { type: "activity" as const, id: job.activityId } } : {}),
+          });
         } else if (job.channel === "email") {
           if (!sender) throw new Error("Conecte a conta que envia os e-mails em Configurações → Notificações.");
           await sendMail(sender.provider, { to: s.email.to, subject: job.subject, html: job.html });
@@ -683,7 +689,11 @@ async function openFromAlert(notificationId: string): Promise<void> {
       ? `?todo=${notificationId.slice(5)}`
       : notificationId.startsWith("anot:")
         ? `?anotacao=${notificationId.slice(5)}`
-        : "";
+        : notificationId.startsWith("card:")
+          ? `?negocio=${notificationId.slice(5)}`
+          : notificationId.startsWith("cfg:")
+            ? `?config=${notificationId.slice(4)}`
+            : "";
   const url = chrome.runtime.getURL(`${DASHBOARD}${query}`);
   const tabs = await chrome.tabs.query({ url: chrome.runtime.getURL(`${DASHBOARD}*`) });
   const tab = tabs[0];
@@ -714,7 +724,7 @@ chrome.runtime.onMessage.addListener((msg: AlertActionMessage, _sender, sendResp
 
 // Clique na notificação: abre (ou foca) o CRM já na tarefa.
 chrome.notifications.onClicked.addListener((notificationId) => {
-  if (!["task:", "todo:", "notify:", "anot:"].some((p) => notificationId.startsWith(p))) return;
+  if (!["task:", "todo:", "notify:", "anot:", "card:", "cfg:"].some((p) => notificationId.startsWith(p))) return;
   void openFromAlert(notificationId);
 });
 // Fechou o balão: sai da janela de aviso também.
