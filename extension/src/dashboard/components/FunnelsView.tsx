@@ -1,7 +1,7 @@
 // Tela de Funis (tela inicial do mockup): lista de funis à esquerda e o
 // quadro Kanban do funil selecionado.
-import { useState } from "react";
-import { ChevronsLeft, ChevronsRight, CircleDollarSign, FolderKanban, LifeBuoy, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronsLeft, ChevronsRight, CircleDollarSign, Eye, EyeOff, FolderKanban, LifeBuoy, Plus } from "lucide-react";
 import { TaButton, cn } from "@tailadmin";
 import type { Pipeline, PipelineType } from "../../db/pipelines";
 import { PIPELINE_TYPE_LABEL, PIPELINE_TYPE_ORDER } from "../../lib/cardTypes";
@@ -10,6 +10,7 @@ import { FunnelStatsModal } from "../board/FunnelStatsModal";
 import { PipelineSettingsModal } from "../board/PipelineSettingsModal";
 import { CardDetail, type CardDetailMode } from "../cards/CardDetail";
 import { NewPipelineModal } from "./NewPipelineModal";
+import { call } from "../../rpc/client";
 
 const TYPE_ICON: Record<PipelineType, React.ReactNode> = {
   comercial: <CircleDollarSign size={18} />,
@@ -18,6 +19,8 @@ const TYPE_ICON: Record<PipelineType, React.ReactNode> = {
 };
 
 const SIDEBAR_KEY = "conectcrm-funnels-panel";
+/** Grupos (tipos de funil) em que o usuário pediu para ver os ocultos. */
+const SHOW_HIDDEN_KEY = "conectcrm-funnels-show-hidden";
 
 /** Sigla do funil na faixa recolhida: "Vendas AEB" → "VA"; "Suporte" → "SU". */
 function initials(name: string): string {
@@ -48,6 +51,30 @@ export function FunnelsView({
   onOpenCard: (id: string | null) => void;
 }) {
   const [creating, setCreating] = useState(false);
+  // Funis ocultos (por usuário, no banco) e, por grupo, se os ocultos estão à mostra (preferência desta tela).
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [showHidden, setShowHidden] = useState<PipelineType[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SHOW_HIDDEN_KEY) ?? "[]") as PipelineType[];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    void call("pipelines.hiddenForMe").then(setHidden).catch(() => undefined);
+  }, []);
+  const toggleHidden = (id: string) => void call("pipelines.setHiddenForMe", { id, hidden: !hidden.includes(id) }).then(setHidden);
+  const toggleShowHidden = (t: PipelineType) => {
+    const next = showHidden.includes(t) ? showHidden.filter((x) => x !== t) : [...showHidden, t];
+    setShowHidden(next);
+    try {
+      localStorage.setItem(SHOW_HIDDEN_KEY, JSON.stringify(next));
+    } catch {
+      /* preferência só desta tela */
+    }
+  };
+  /** Funis do grupo que aparecem: os ocultos só com "ver ocultos" (o funil aberto aparece sempre). */
+  const visibleOf = (t: PipelineType) => pipelines.filter((p) => p.type === t && (!hidden.includes(p.id) || showHidden.includes(t) || p.id === selected?.id));
   const [editing, setEditing] = useState(false);
   const [stats, setStats] = useState(false);
   // Painel de funis retrátil: aberto ou recolhido numa faixa estreita (só as siglas); lembra a escolha.
@@ -119,26 +146,64 @@ export function FunnelsView({
           ) : (
             <div className="space-y-4">
               {PIPELINE_TYPE_ORDER.filter((t) => pipelines.some((p) => p.type === t)).map((t) => (
-                <section key={t}>
-                  <h3 className="mb-1.5 border-b border-gray-200 pb-1.5 text-theme-sm font-bold text-gray-800 dark:border-gray-700 dark:text-white/90">{PIPELINE_TYPE_LABEL[t]}</h3>
+                <section key={t} data-funnel-group={t}>
+                  {(() => {
+                    const nHidden = pipelines.filter((p) => p.type === t && hidden.includes(p.id)).length;
+                    const showing = showHidden.includes(t);
+                    return (
+                      <h3 className="mb-1.5 flex items-center justify-between border-b border-gray-200 pb-1.5 text-theme-sm font-bold text-gray-800 dark:border-gray-700 dark:text-white/90">
+                        {PIPELINE_TYPE_LABEL[t]}
+                        {nHidden > 0 && (
+                          <button
+                            type="button"
+                            data-funnel-show-hidden={t}
+                            onClick={() => toggleShowHidden(t)}
+                            title={showing ? "Esconder os funis ocultos" : `Mostrar os funis ocultos (${nHidden})`}
+                            className={cn(
+                              "flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+                              showing ? "bg-brand-50 text-brand-600 dark:bg-brand-500/15" : "text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5",
+                            )}
+                          >
+                            {showing ? <Eye size={13} /> : <EyeOff size={13} />} {nHidden}
+                          </button>
+                        )}
+                      </h3>
+                    );
+                  })()}
                   <ul className="space-y-1">
-                    {pipelines
-                      .filter((p) => p.type === t)
-                      .map((p) => (
-                        <li key={p.id}>
+                    {visibleOf(t).map((p) => {
+                      const isHidden = hidden.includes(p.id);
+                      return (
+                        <li key={p.id} className="group relative" data-funnel-item={p.name}>
                           <button
                             type="button"
                             onClick={() => onSelect(p.id)}
                             className={cn(
-                              "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-theme-sm transition-colors",
+                              "flex w-full items-center gap-2.5 rounded-lg py-2 pl-3 pr-8 text-left text-theme-sm transition-colors",
                               p.id === selected?.id ? "bg-brand-50 font-medium text-brand-600 dark:bg-brand-500/15 dark:text-brand-400" : "text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5",
+                              isHidden && "opacity-60",
                             )}
                           >
                             <span className="shrink-0">{TYPE_ICON[p.type]}</span>
                             <span className="truncate">{p.name}</span>
+                            {isHidden && <span className="ml-auto shrink-0 rounded bg-gray-100 px-1 text-[10px] font-normal text-gray-500 dark:bg-white/10">oculto</span>}
+                          </button>
+                          <button
+                            type="button"
+                            data-funnel-hide={p.name}
+                            title={isHidden ? "Deixar de ocultar este funil" : "Ocultar este funil da lista"}
+                            aria-label={isHidden ? `Mostrar ${p.name}` : `Ocultar ${p.name}`}
+                            onClick={() => toggleHidden(p.id)}
+                            className={cn(
+                              "absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-white/10",
+                              isHidden ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus:opacity-100",
+                            )}
+                          >
+                            {isHidden ? <Eye size={14} /> : <EyeOff size={14} />}
                           </button>
                         </li>
-                      ))}
+                      );
+                    })}
                   </ul>
                 </section>
               ))}
@@ -155,9 +220,7 @@ export function FunnelsView({
           </button>
           {PIPELINE_TYPE_ORDER.filter((t) => pipelines.some((p) => p.type === t)).map((t) => (
             <section key={t} className="flex w-full flex-col items-center gap-1 border-t border-gray-200 pt-2 mt-1 dark:border-gray-700" title={PIPELINE_TYPE_LABEL[t]}>
-              {pipelines
-                .filter((p) => p.type === t)
-                .map((p) => (
+              {visibleOf(t).map((p) => (
                   <button
                     key={p.id}
                     type="button"
