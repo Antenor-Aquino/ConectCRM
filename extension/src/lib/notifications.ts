@@ -42,8 +42,13 @@ export async function clearNotifications(): Promise<void> {
   await chrome.storage.local.set({ [NOTIFICATIONS_KEY]: (await listNotifications()).map((n) => ({ ...n, read: true, cleared: true })) });
 }
 
-export async function markRead(id: string): Promise<void> {
-  await chrome.storage.local.set({ [NOTIFICATIONS_KEY]: (await listNotifications()).map((n) => (n.id === id ? { ...n, read: true } : n)) });
+export async function markRead(id: string, read = true): Promise<void> {
+  await chrome.storage.local.set({ [NOTIFICATIONS_KEY]: (await listNotifications()).map((n) => (n.id === id ? { ...n, read } : n)) });
+}
+
+/** Ordem do sino: não lidas primeiro, depois as lidas; em cada grupo, da mais nova para a mais antiga. */
+export function sortNotifications<T extends Pick<AppNotification, "read" | "createdAt">>(list: T[]): T[] {
+  return [...list].sort((a, b) => Number(a.read) - Number(b.read) || b.createdAt.localeCompare(a.createdAt));
 }
 
 const RADAR_TITLES = ["Novo orçamento do Radar", "Proposta enviada no portal", "Proposta aprovada no portal", "Proposta recusada no portal", "Orçamento cancelado no portal"];
