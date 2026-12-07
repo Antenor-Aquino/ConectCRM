@@ -1,0 +1,32 @@
+/* Texto rico das notas (editor e leitura). */
+.rich-note { line-height: 1.6; word-break: break-word; }
+.rich-note > * + * { margin-top: 0.5em; }
+.rich-note h2 { font-size: 1.15rem; font-weight: 700; line-height: 1.35; margin-top: 0.9em; color: #101828; }
+.rich-note h3 { font-size: 1rem; font-weight: 700; line-height: 1.4; margin-top: 0.8em; color: #1d2939; }
+.rich-note h2:first-child, .rich-note h3:first-child { margin-top: 0; }
+.rich-note ul { list-style: disc; padding-left: 1.4em; }
+.rich-note ol { list-style: decimal; padding-left: 1.4em; }
+.rich-note li + li { margin-top: 0.15em; }
+.rich-note li > p { margin: 0; }
+.rich-note blockquote { border-left: 3px solid #465fff; background: rgba(70, 95, 255, 0.06); padding: 0.45em 0.8em; border-radius: 0 6px 6px 0; color: #344054; }
+.rich-note mark { background: #fef08a; color: inherit; padding: 0 2px; border-radius: 2px; }
+.rich-note a { color: #3641f5; text-decoration: underline; }
+.rich-note img { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid #e4e7ec; }
+.rich-note img[data-doc-id] { cursor: zoom-in; }
+.rich-note iframe { max-width: 100%; border-radius: 8px; aspect-ratio: 16 / 9; height: auto; width: 480px; }
+.rich-note hr { border: 0; border-top: 1px solid #e4e7ec; margin: 1em 0; }
+.rich-note table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+.rich-note th, .rich-note td { border: 1px solid #d0d5dd; padding: 0.35em 0.55em; vertical-align: top; text-align: left; }
+.rich-note th { background: #f2f4f7; font-weight: 600; }
+.rich-note th p, .rich-note td p { margin: 0; }
+.rich-note code { background: #f2f4f7; border-radius: 4px; padding: 0 4px; font-size: 0.9em; }
+.rich-note pre { background: #101828; color: #f2f4f7; border-radius: 8px; padding: 0.7em; overflow-x: auto; }
+.rich-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #98a2b3; float: left; height: 0; pointer-events: none; }
+.rich-editor .selectedCell { background: rgba(70, 95, 255, 0.12); }
+.rich-editor img.ProseMirror-selectednode { outline: 2px solid #465fff; }
+.dark .rich-note h2, .dark .rich-note h3 { color: rgba(255, 255, 255, 0.92); }
+.dark .rich-note blockquote { color: #d0d5dd; background: rgba(70, 95, 255, 0.12); }
+.dark .rich-note th { background: rgba(255, 255, 255, 0.06); }
+.dark .rich-note th, .dark .rich-note td { border-color: #344054; }
+.dark .rich-note mark { background: #a16207; color: #fff; }
+.dark .rich-note img { border-color: #344054; }

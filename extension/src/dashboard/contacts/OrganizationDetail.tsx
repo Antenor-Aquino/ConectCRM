@@ -193,7 +193,7 @@ export function OrganizationDetail({
           {tab === "tarefas" && <RelatedTasks filter={{ organizationId: o.id }} />}
           {gfActive && tab === "financeiro" && <ClientFinancePanel filter={{ organizationId: o.id }} onOpenCard={onOpenCard} />}
           {tab === "documentos" && <DocumentsPanel type="organization" id={o.id} />}
-          {tab === "notas" && <NotesPanel entityType="organization" entityId={o.id} />}
+          {tab === "notas" && <NotesPanel entityType="organization" entityId={o.id} title={o.name} />}
           {tab === "historico" && <ChangeLogList table="organization" id={o.id} />}
         </div>
       </div>

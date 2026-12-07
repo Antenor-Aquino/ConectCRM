@@ -877,6 +877,7 @@ function CardDetailInner({
               }}
               highlightId={noteFocus}
               onVoiceActivity={setVoiceTask}
+              title={card.title}
             />
           </div>
           <div hidden={tab !== "tarefas"}>

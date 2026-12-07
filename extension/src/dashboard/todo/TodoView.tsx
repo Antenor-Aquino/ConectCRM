@@ -14,6 +14,7 @@ import { useSession } from "../session";
 import { searchLinks, TaskModal } from "../tasks/TaskModal";
 import { useDraft } from "../ui/unsaved";
 import { NoteBody, NoteEditor } from "../ui/NotesPanel";
+import { noteBodyText } from "../../lib/richNote";
 import { DocumentsPanel } from "../documents/DocumentsPanel";
 import { DocumentViewer } from "../documents/DocumentViewer";
 import type { DocumentListItem } from "../../db/documents";
@@ -1703,7 +1704,7 @@ function CrmLinks({ t, onPatch }: { t: Detail; onPatch: (p: Record<string, unkno
       )}
       {modal === "new" && (
         <TaskModal
-          request={{ fromTodo: { title: t.title, description: t.notes?.replace(/\[imagem:[\w-]+\]\n?/g, "").trim() || null, dueDate: t.due_date }, dealId: t.deal_id ?? undefined, personId: t.person_id ?? undefined }}
+          request={{ fromTodo: { title: t.title, description: t.notes ? noteBodyText(t.notes).replace(/\[imagem(:[\w-]+)?\]\n?/g, "").trim() || null : null, dueDate: t.due_date }, dealId: t.deal_id ?? undefined, personId: t.person_id ?? undefined }}
           onClose={() => setModal(null)}
           onCreated={(id) => onPatch({ activityId: id })}
           onSaved={() => setModal(null)}
