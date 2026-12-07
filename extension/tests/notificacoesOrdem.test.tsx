@@ -45,4 +45,19 @@ describe("sino: não lidas primeiro", () => {
     await settle();
     expect(order()).toEqual(["Recusada", "Lembrete", "Calendly"]);
   });
+
+  it("clicar na notificação sem tela marca como lida; clicar de novo, como não lida", async () => {
+    store[KEY] = [n("Backup concluído", "2026-12-07T08:51:00Z", false), n("Agenda de hoje", "2026-12-07T08:00:00Z", false)];
+    render(<NotificationBell />);
+    await settle();
+    fireEvent.click(document.querySelector('[title="Notificações"]')!);
+    const item = (t: string) => document.querySelector(`[data-notification="${t}"]`) as HTMLElement;
+    fireEvent.click(item("Backup concluído").querySelector("[data-notification-toggle]")!);
+    await settle();
+    expect(item("Backup concluído").dataset.read).toBe("1");
+    expect([...document.querySelectorAll("[data-notification]")].map((e) => (e as HTMLElement).dataset.notification)).toEqual(["Agenda de hoje", "Backup concluído"]);
+    fireEvent.click(item("Backup concluído").querySelector("[data-notification-toggle]")!);
+    await settle();
+    expect(item("Backup concluído").dataset.read).toBe("0");
+  });
 });
