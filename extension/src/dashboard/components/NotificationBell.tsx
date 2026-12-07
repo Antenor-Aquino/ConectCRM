@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bell, CheckCircle2, ExternalLink, Info, XCircle } from "lucide-react";
 import { cn } from "@tailadmin";
-import { clearNotifications, listNotifications, markAllRead, markRead, NOTIFICATIONS_KEY, notificationLink, type AppNotification, type NotificationLink } from "../../lib/notifications";
+import { clearNotifications, listNotifications, markAllRead, markRead, NOTIFICATIONS_KEY, notificationLink, sortNotifications, type AppNotification, type NotificationLink } from "../../lib/notifications";
 import { formatDateTime } from "../../lib/format";
 import { Popover } from "../ui/Popover";
 
@@ -27,7 +27,8 @@ export function NotificationBell({ onOpen }: { onOpen?: (link: NotificationLink)
     return () => chrome.storage.onChanged.removeListener(onChange);
   }, []);
 
-  const active = list.filter((n) => !n.cleared);
+  // Não lidas primeiro; marcar como lida (ou não lida) reordena na hora.
+  const active = sortNotifications(list.filter((n) => !n.cleared));
   const unread = active.filter((n) => !n.read).length;
 
   return (
@@ -72,9 +73,15 @@ export function NotificationBell({ onOpen }: { onOpen?: (link: NotificationLink)
                 {link && <ExternalLink size={13} className="mt-1 shrink-0 text-gray-400" />}
               </>
             );
-            const cls = cn("flex w-full gap-3 border-b border-gray-100 px-4 py-3 text-left last:border-0 dark:border-gray-800", !n.read && "bg-brand-25 dark:bg-brand-500/5");
+            const cls = "flex min-w-0 flex-1 gap-3 py-3 pl-4 pr-1 text-left";
+            const firstRead = n.read && active.findIndex((x) => x.read) === active.indexOf(n) && active.indexOf(n) > 0;
             return (
-              <li key={n.id}>
+              <li
+                key={n.id}
+                data-notification={n.title}
+                data-read={n.read ? "1" : "0"}
+                className={cn("group flex border-b border-gray-100 last:border-0 dark:border-gray-800", !n.read && "bg-brand-25 dark:bg-brand-500/5", firstRead && "border-t-4 border-t-gray-100 dark:border-t-gray-800")}
+              >
                 {link && onOpen ? (
                   <button
                     type="button"
@@ -92,6 +99,16 @@ export function NotificationBell({ onOpen }: { onOpen?: (link: NotificationLink)
                 ) : (
                   <div className={cls}>{body}</div>
                 )}
+                <button
+                  type="button"
+                  data-notification-toggle-read
+                  title={n.read ? "Marcar como não lida" : "Marcar como lida"}
+                  aria-label={n.read ? "Marcar como não lida" : "Marcar como lida"}
+                  onClick={() => void markRead(n.id, !n.read)}
+                  className="flex w-8 shrink-0 items-start justify-center pt-4"
+                >
+                  <span className={cn("h-2.5 w-2.5 rounded-full border", n.read ? "border-gray-300 opacity-0 group-hover:opacity-100 dark:border-gray-600" : "border-brand-500 bg-brand-500")} />
+                </button>
               </li>
             );
           })}
