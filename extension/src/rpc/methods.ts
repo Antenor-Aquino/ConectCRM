@@ -601,6 +601,8 @@ export const methods = {
   // Lixeira (spec 11)
   "trash.list": (db: DatabaseSync, ctx: DbContext, p: { entity?: string; search?: string } = {}) => trash.listTrash(db, viewer(db, ctx), p),
   "trash.count": (db: DatabaseSync, ctx: DbContext) => trash.trashCount(db, viewer(db, ctx)),
+  "pipelines.hiddenForMe": (db: DatabaseSync, ctx: DbContext) => menus.hiddenPipelines(db, ctx),
+  "pipelines.setHiddenForMe": (db: DatabaseSync, ctx: DbContext, p: Id & { hidden: boolean }) => menus.setPipelineHidden(db, ctx, p.id, p.hidden),
   "menus.hidden": (db: DatabaseSync) => menus.hiddenMenus(db),
   "menus.setHidden": (db: DatabaseSync, ctx: DbContext, p: { hidden: string[] }) => {
     assertRole(db, ctx, ADMIN, "menus");
