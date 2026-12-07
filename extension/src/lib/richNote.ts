@@ -5,8 +5,11 @@ export const RICH_PREFIX = "<!--rich-->";
 
 export const isRichNote = (body: string | null | undefined): boolean => !!body && body.startsWith(RICH_PREFIX);
 
+/** Negrito em markdown que a IA deixou no texto ("**Rótulo:**") vira negrito de verdade. */
+export const fixMarkdownBold = (html: string): string => html.replace(/\*\*([^*<>]{1,120}?)\*\*/g, "<strong>$1</strong>");
+
 /** HTML da nota rica (sem o prefixo). */
-export const richHtml = (body: string): string => (isRichNote(body) ? body.slice(RICH_PREFIX.length) : body);
+export const richHtml = (body: string): string => (isRichNote(body) ? fixMarkdownBold(body.slice(RICH_PREFIX.length)) : body);
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]}'"])/g;
