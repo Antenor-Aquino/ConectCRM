@@ -1,9 +1,9 @@
 // Sino de notificações (padrão da gestao-financeira-extensao): contador de não
 // lidas e lista com backups, lembretes e outros avisos.
 import { useEffect, useState } from "react";
-import { Bell, CheckCircle2, Info, XCircle } from "lucide-react";
+import { Bell, CheckCircle2, ExternalLink, Info, XCircle } from "lucide-react";
 import { cn } from "@tailadmin";
-import { clearNotifications, listNotifications, markAllRead, NOTIFICATIONS_KEY, type AppNotification } from "../../lib/notifications";
+import { clearNotifications, listNotifications, markAllRead, markRead, NOTIFICATIONS_KEY, notificationLink, type AppNotification, type NotificationLink } from "../../lib/notifications";
 import { formatDateTime } from "../../lib/format";
 import { Popover } from "../ui/Popover";
 
@@ -13,7 +13,8 @@ const ICON = {
   info: <Info size={16} className="text-brand-500" />,
 };
 
-export function NotificationBell() {
+/** `onOpen`: clicar numa notificação com destino leva ao cartão, atividade, tarefa, anotação ou configuração. */
+export function NotificationBell({ onOpen }: { onOpen?: (link: NotificationLink) => void } = {}) {
   const [list, setList] = useState<AppNotification[]>([]);
   const [open, setOpen] = useState(false);
 
@@ -58,16 +59,42 @@ export function NotificationBell() {
         </div>
         <ul className="max-h-96 overflow-y-auto">
           {active.length === 0 && <li className="px-4 py-6 text-center text-theme-sm text-gray-400">Nenhuma notificação.</li>}
-          {active.map((n) => (
-            <li key={n.id} className={cn("flex gap-3 border-b border-gray-100 px-4 py-3 last:border-0 dark:border-gray-800", !n.read && "bg-brand-25 dark:bg-brand-500/5")}>
-              <span className="mt-0.5">{ICON[n.kind]}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-theme-sm font-medium text-gray-800 dark:text-white/90">{n.title}</span>
-                <span className="block break-words text-theme-xs text-gray-600 dark:text-gray-400">{n.message}</span>
-                <span className="block text-[11px] text-gray-400">{formatDateTime(n.createdAt)}</span>
-              </span>
-            </li>
-          ))}
+          {active.map((n) => {
+            const link = notificationLink(n);
+            const body = (
+              <>
+                <span className="mt-0.5">{ICON[n.kind]}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-theme-sm font-medium text-gray-800 dark:text-white/90">{n.title}</span>
+                  <span className="block break-words text-theme-xs text-gray-600 dark:text-gray-400">{n.message}</span>
+                  <span className="block text-[11px] text-gray-400">{formatDateTime(n.createdAt)}</span>
+                </span>
+                {link && <ExternalLink size={13} className="mt-1 shrink-0 text-gray-400" />}
+              </>
+            );
+            const cls = cn("flex w-full gap-3 border-b border-gray-100 px-4 py-3 text-left last:border-0 dark:border-gray-800", !n.read && "bg-brand-25 dark:bg-brand-500/5");
+            return (
+              <li key={n.id}>
+                {link && onOpen ? (
+                  <button
+                    type="button"
+                    data-notification-link={link.type}
+                    title="Abrir"
+                    className={cn(cls, "hover:bg-gray-50 dark:hover:bg-white/5")}
+                    onClick={() => {
+                      void markRead(n.id);
+                      setOpen(false);
+                      onOpen(link);
+                    }}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div className={cls}>{body}</div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Popover>
     </div>
