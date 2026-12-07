@@ -16,6 +16,7 @@ import { FileTypeIcon } from "../documents/docUi";
 import { LinkedText } from "./LinkedText";
 import { useDraft } from "./unsaved";
 import { AudioNoteButton } from "./AudioNoteButton";
+import { MeetingTranscriptButton } from "./MeetingTranscriptButton";
 import type { VoiceActivity } from "../../lib/voiceActivity";
 
 type NoteDoc = Note["documents"][number];
@@ -154,6 +155,8 @@ export function NoteEditor({
   const [images, setImages] = useState<EditorImage[]>(startImages);
   /** Arquivos anexados (não imagem no texto): vão para o GED ao salvar. */
   const [attachments, setAttachments] = useState<File[]>([]);
+  /** Último resumo de transcrição de reunião (a atividade da próxima reunião pode ser reaberta). */
+  const [meeting, setMeeting] = useState<{ fileName: string; truncated: boolean; activity: VoiceActivity | null } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -267,6 +270,7 @@ export function NoteEditor({
       images.forEach((p) => p.file && p.url && URL.revokeObjectURL(p.url));
       setImages([]);
       setAttachments([]);
+      setMeeting(null);
       setDictated(null);
       setBody("");
       return true;
@@ -369,6 +373,20 @@ export function NoteEditor({
           )}
         </p>
       )}
+      {meeting && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-theme-xs text-gray-500" data-note-meeting>
+          <span>
+            Resumo executivo feito pela IA a partir de “{meeting.fileName}”: revise antes de salvar.
+            {meeting.truncated && " A transcrição era muito longa: só o começo foi lido."}
+            {allowFiles && " O arquivo vai junto para os Documentos."}
+          </span>
+          {meeting.activity && onVoiceActivity && (
+            <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => onVoiceActivity(meeting.activity!)} data-note-meeting-activity>
+              Abrir a atividade da próxima reunião
+            </button>
+          )}
+        </p>
+      )}
       {error && <p className="mt-2 rounded-lg bg-error-50 px-3 py-2 text-theme-sm text-error-700">{error}</p>}
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="flex items-center gap-3 text-theme-xs text-gray-400">
@@ -381,6 +399,18 @@ export function NoteEditor({
               if (info.activity) onVoiceActivity?.(info.activity);
             }}
           />
+          {entityType !== "todo" && (
+            <MeetingTranscriptButton
+              cardId={entityType === "deal" ? entityId : null}
+              onError={setError}
+              onDone={({ text, file, activity, truncated }) => {
+                insertDictation(text);
+                if (allowFiles) setAttachments((l) => (l.some((x) => x.name === file.name && x.size === file.size) ? l : [...l, file]));
+                setMeeting({ fileName: file.name, truncated, activity });
+                if (activity) onVoiceActivity?.(activity);
+              }}
+            />
+          )}
           {allowFiles && (
             <>
               <input
