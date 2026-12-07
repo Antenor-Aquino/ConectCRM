@@ -15,6 +15,7 @@ import { formatCents } from "../../lib/format";
 import { formatTribNac, municipioPorIbge, servicoNacional } from "../../lib/nfse/tabelas";
 import { loadNfseEnvironment, openPortalAssistant, requestPortalPermission } from "../../lib/nfse/portal";
 import { buildPortalPayload } from "../../lib/nfse/portalSteps";
+import { dpsIssueTime } from "../../lib/nfse/clock";
 import { buildDpsXml } from "../../lib/nfse/dps";
 import { emitViaFiscal, eventViaFiscal, nfseNumberFromXml, sefinErrors } from "../../lib/nfse/fiscal";
 import { buildCancelEventXml, CANCEL_REASON_LABEL, CANCEL_REASONS, CANCEL_TEXT_MAX, cancelInputError, type CancelReasonCode } from "../../lib/nfse/evento";
@@ -138,7 +139,9 @@ export function NfseDialog({ cardId, onClose, onChanged }: { cardId: string; onC
     setSending(true);
     try {
       const dps = await call("nfse.reserveDps", { id: cardId });
-      const xml = buildDpsXml(draft, { environment: env, issuedAt: new Date(), series: dps.series, number: dps.number, appVersion: `ConectCRM ${chrome.runtime.getManifest().version}` });
+      // Hora da emissão protegida contra relógio adiantado (E0008).
+      const { at: issuedAt } = await dpsIssueTime();
+      const xml = buildDpsXml(draft, { environment: env, issuedAt, series: dps.series, number: dps.number, appVersion: `ConectCRM ${chrome.runtime.getManifest().version}` });
       const r = await emitViaFiscal(env, draft.issuer.cert_thumbprint, xml);
       if (r.httpStatus >= 200 && r.httpStatus < 300 && r.accessKey) {
         await call("nfse.markIssued", { id: cardId, accessKey: r.accessKey, number: nfseNumberFromXml(r.nfseXml), environment: env, nfseXml: r.nfseXml ?? null, via: "api" });
@@ -473,6 +476,13 @@ export function NfseDialog({ cardId, onClose, onChanged }: { cardId: string; onC
                 ? "A nota continua valendo. Se o prazo de cancelamento do município passou, peça o cancelamento por análise fiscal no Emissor Nacional."
                 : "Corrija e clique em Emitir de novo (o número da DPS é o mesmo)."}
             </p>
+            {!draft.issued && apiErrors.some((e) => /E0008/.test(e)) && (
+              <p className="mt-1 text-theme-xs" data-nfse-clock-hint>
+                E0008 = a data/hora de emissão saiu à frente do relógio da Receita (relógio do computador adiantado). Não há campo para ajustar: a hora da
+                emissão agora vem de um relógio da internet, com 2 minutos de folga. Clique em Emitir de novo. Se continuar, acerte a data e hora do
+                Windows (Configurações → Hora e idioma → “Definir horário automaticamente”).
+              </p>
+            )}
           </div>
         )}
         {sending && (
