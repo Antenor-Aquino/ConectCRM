@@ -3,6 +3,7 @@
 // linha divisória, imagens do GED e os gráficos/fluxos (SVG) do resumo de
 // reunião. Vídeos viram o link. Usa a fonte padrão do PDF (Helvetica).
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
 import type { Note } from "../db/notes";
 import { formatDateTime } from "./format";
 import { isRichNote, plainToHtml, richHtml } from "./richNote";
@@ -137,34 +138,53 @@ interface Fonts {
   bi: PDFFont;
 }
 
+/** Arquivos da fonte do PDF (Inter: normal, negrito, itálico, negrito itálico). */
+export type FontFiles = { r: Uint8Array; b: Uint8Array; i: Uint8Array; bi: Uint8Array };
+
 export async function buildNotePdf(
   note: Pick<Note, "body" | "created_at">,
   opts: { title?: string | null; author?: string | null },
   loadImage: ImageLoader,
+  fonts?: FontFiles | null,
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Nota${opts.title ? ` — ${opts.title}` : ""}`);
   pdf.setProducer("ConectCRM");
-  const f: Fonts = {
-    r: await pdf.embedFont(StandardFonts.Helvetica),
-    b: await pdf.embedFont(StandardFonts.HelveticaBold),
-    i: await pdf.embedFont(StandardFonts.HelveticaOblique),
-    bi: await pdf.embedFont(StandardFonts.HelveticaBoldOblique),
-  };
+  // Inter (a fonte do CRM), embutida só com as letras usadas; sem ela, a padrão do PDF (Helvetica).
+  let f: Fonts;
+  let charset: Set<number> | null = null;
+  if (fonts) {
+    pdf.registerFontkit(fontkit);
+    f = {
+      r: await pdf.embedFont(fonts.r, { subset: true }),
+      b: await pdf.embedFont(fonts.b, { subset: true }),
+      i: await pdf.embedFont(fonts.i, { subset: true }),
+      bi: await pdf.embedFont(fonts.bi, { subset: true }),
+    };
+    charset = new Set(f.r.getCharacterSet());
+  } else
+    f = {
+      r: await pdf.embedFont(StandardFonts.Helvetica),
+      b: await pdf.embedFont(StandardFonts.HelveticaBold),
+      i: await pdf.embedFont(StandardFonts.HelveticaOblique),
+      bi: await pdf.embedFont(StandardFonts.HelveticaBoldOblique),
+    };
   const ok = new Map<string, boolean>();
-  /** Só caracteres que a fonte padrão tem (o resto vira equivalente ou some). */
+  /** Só caracteres que a fonte tem (o resto vira equivalente ou some: emoji, por exemplo). */
   const safe = (t: string) =>
     [...t]
       .map((ch) => {
         if (REPLACE[ch] !== undefined) return REPLACE[ch];
         let good = ok.get(ch);
         if (good === undefined) {
-          try {
-            f.r.encodeText(ch);
-            good = true;
-          } catch {
-            good = false;
-          }
+          if (charset) good = charset.has(ch.codePointAt(0)!);
+          else
+            try {
+              f.r.encodeText(ch);
+              good = true;
+            } catch {
+              good = false;
+            }
           ok.set(ch, good);
         }
         return good ? ch : "";
@@ -234,9 +254,14 @@ export async function buildNotePdf(
     return lines.filter((l, i) => l.length || i < lines.length - 1);
   };
   const drawLine = (segs: Seg[], x: number, baseY: number, size: number, color = TEXT) => {
+    // Primeiro o marca-texto da linha inteira, depois o texto (senão o fundo de uma palavra cobre a anterior).
+    let mx = x;
+    for (const s of segs) {
+      if (s.mark) page.drawRectangle({ x: mx, y: baseY - size * 0.28, width: s.w, height: size * 1.2, color: rgb(0.996, 0.94, 0.54) });
+      mx += s.w;
+    }
     let cx = x;
     for (const s of segs) {
-      if (s.mark) page.drawRectangle({ x: cx - 0.5, y: baseY - size * 0.25, width: s.w + 1, height: size * 1.15, color: rgb(0.996, 0.94, 0.54) });
       page.drawText(s.text, { x: cx, y: baseY, size, font: s.font, color: s.link ? LINK : color });
       if (s.underline && s.text.trim()) page.drawLine({ start: { x: cx, y: baseY - 1.5 }, end: { x: cx + s.w, y: baseY - 1.5 }, thickness: 0.5, color: s.link ? LINK : color });
       cx += s.w;
@@ -376,8 +401,22 @@ async function toPdfImage(blob: Blob): Promise<LoadedImage | null> {
   }
 }
 
+/** Inter (latin: inclui os acentos do português), servida junto com a extensão. */
+async function loadPdfFonts(): Promise<FontFiles> {
+  const [r, b, i, bi] = await Promise.all(
+    [
+      import("@fontsource/inter/files/inter-latin-400-normal.woff?url"),
+      import("@fontsource/inter/files/inter-latin-700-normal.woff?url"),
+      import("@fontsource/inter/files/inter-latin-400-italic.woff?url"),
+      import("@fontsource/inter/files/inter-latin-700-italic.woff?url"),
+    ].map(async (m) => new Uint8Array(await (await fetch((await m).default)).arrayBuffer())),
+  );
+  return { r: r!, b: b!, i: i!, bi: bi! };
+}
+
 export async function exportNotePdf(note: Note, opts: { title?: string | null; author?: string | null }): Promise<void> {
   const { fetchVersion } = await import("./documentFiles");
+  const fonts = await loadPdfFonts().catch(() => null);
   const byId = new Map(note.documents.map((d) => [d.id, d]));
   const bytes = await buildNotePdf(note, opts, async (b) => {
     if (b.docId) {
@@ -386,7 +425,7 @@ export async function exportNotePdf(note: Note, opts: { title?: string | null; a
     }
     if (b.src?.startsWith("data:")) return toPdfImage(await (await fetch(b.src)).blob());
     return null;
-  });
+  }, fonts);
   const stamp = formatDateTime(note.created_at).replace(/[/:]/g, "-").replace(/\s+/g, " ");
   const name = `Nota${opts.title ? ` - ${opts.title}` : ""} - ${stamp}`.replace(/[\\/:*?"<>|]/g, "-").slice(0, 150);
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" }));
