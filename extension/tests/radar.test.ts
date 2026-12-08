@@ -412,4 +412,30 @@ describe("Radar Caixa Escolar MG", () => {
     syncRadar(db, ctx, cfg, [op({ statusPortal: "RECU", statusPortalEm: "2026-12-01T10:00:00", foraDaListagem: true, meuValor: 887 })]);
     expect(status()).toHaveLength(4); // uma vez só
   });
+  it("funil por palavra-chave: “certificado” vira cartão no funil Certificados, com as etapas dele", async () => {
+    const { db, ctx, pid, st, cfg, dealOf } = await setup({ termos: ["grade horária"] });
+    const cert = createPipeline(db, ctx, { name: "Certificados", type: "comercial", stages: [{ name: "Novo" }, { name: "Triagem" }, { name: "Proposta enviada" }, { name: "Aprovado" }] });
+    const cs = Object.fromEntries(listStages(db, cert).map((s) => [s.name, s.id]));
+    const rotas = [{ termo: "Certificado", pipelineId: cert, stageEntrada: cs["Triagem"], stageEnviada: cs["Proposta enviada"], stageGanha: cs["Aprovado"] }];
+    const c1 = op({ id: 501, pedido: "2026239001", escola: "EE MONTE ALEGRE", termos: ["certificados"], itens: [{ descricao: "Certificado digital e-CNPJ A1" }] });
+    // Palavra só na descrição do item (o Radar achou por outra palavra-chave, que nem está marcada).
+    const c2 = op({ id: 502, pedido: "2026239002", escola: "EE VILA NOVA", termos: ["token"], itens: [{ descricao: "Emissão de CERTIFICADO digital A3 com token" }] });
+    const normal = op();
+    const outra = op({ id: 503, pedido: "2026239003", escola: "EE BOA VISTA", termos: ["impressora"], itens: [{ descricao: "Impressora laser" }] });
+    const r = syncRadar(db, ctx, { ...cfg, rotas }, [c1, c2, normal, outra]);
+    expect(r).toMatchObject({ created: 3, errors: [], fora: { termos: 1 } });
+    expect(getCardRow(db, dealOf(501)!)).toMatchObject({ pipeline_id: cert, stage_id: cs["Triagem"] });
+    expect(getCardRow(db, dealOf(502)!)).toMatchObject({ pipeline_id: cert, stage_id: cs["Triagem"] });
+    expect(getCardRow(db, dealOf(401)!)).toMatchObject({ pipeline_id: pid, stage_id: st["Licitação"] });
+    expect(dealOf(503)).toBeUndefined();
+    // Proposta enviada e aprovada: movem nas etapas do funil Certificados.
+    syncRadar(db, ctx, { ...cfg, rotas }, [{ ...c1, statusPortal: "ENVI", meuValor: 300 }]);
+    expect(getCardRow(db, dealOf(501)!)).toMatchObject({ pipeline_id: cert, stage_id: cs["Proposta enviada"], status: "pending" });
+    syncRadar(db, ctx, { ...cfg, rotas }, [{ ...c1, statusPortal: "APRO", meuValor: 300 }]);
+    expect(getCardRow(db, dealOf(501)!)).toMatchObject({ pipeline_id: cert, stage_id: cs["Aprovado"] });
+    // Regra com funil apagado/arquivado: o cartão vai para o funil padrão.
+    updateRow(db, ctx, "pipeline", cert, { archived_at: new Date().toISOString() });
+    syncRadar(db, ctx, { ...cfg, rotas }, [op({ id: 504, pedido: "2026239004", escola: "EE SAO JOSE", termos: ["certificado"] })]);
+    expect(getCardRow(db, dealOf(504)!)).toMatchObject({ pipeline_id: pid });
+  });
 });
