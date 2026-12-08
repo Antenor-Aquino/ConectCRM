@@ -3,7 +3,7 @@
 // O ConectCRM lê a rota /api/crm/oportunidades dele (só leitura, no mesmo
 // computador) e o service worker transforma em cartões a cada 10 min. O Radar
 // só aceita a origem desta extensão (ID fixo pelo "key" do manifest).
-import type { RadarDecisao, RadarInicio, RadarOportunidade, RadarParecido, RadarSyncConfig, RadarSyncResult } from "../db/radar";
+import type { RadarDecisao, RadarInicio, RadarOportunidade, RadarParecido, RadarRota, RadarSyncConfig, RadarSyncResult } from "../db/radar";
 
 export const RADAR_DEFAULT_URL = "http://127.0.0.1:8765";
 const KEY = "conectcrm-radar";
@@ -30,6 +30,8 @@ export interface RadarSettings {
   parecidos: RadarParecido[];
   /** Decisões já tomadas, por idBudget. */
   decisoes: Record<string, RadarDecisao>;
+  /** Palavra-chave → funil (ex.: "certificado" → funil Certificados). */
+  rotas: RadarRota[];
 }
 
 const DEFAULTS: RadarSettings = {
@@ -49,6 +51,7 @@ const DEFAULTS: RadarSettings = {
   termosRadar: [],
   parecidos: [],
   decisoes: {},
+  rotas: [],
 };
 
 export async function loadRadar(): Promise<RadarSettings> {
@@ -115,5 +118,6 @@ export function radarSyncConfig(s: RadarSettings): RadarSyncConfig | null {
     inicio: s.inicio,
     ativadoEm: s.ativadoEm,
     decisoes: s.decisoes,
+    rotas: (s.rotas ?? []).filter((r) => r.termo.trim() && r.pipelineId),
   };
 }

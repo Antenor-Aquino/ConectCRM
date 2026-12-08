@@ -1,4 +1,4 @@
-# 25 — Integração com o Radar Caixa Escolar MG (0.2.157; notas, campos e etiquetas na 0.2.158; nota do resultado na 0.2.159; Pendente na 0.2.160; parecidos e conversão na 0.2.161; motivos na 0.2.162; duplicados na 0.2.163; link na nota e enviada Pendente na 0.2.164; mesmo pedido e notas de status na 0.2.168)
+# 25 — Integração com o Radar Caixa Escolar MG (0.2.157; notas, campos e etiquetas na 0.2.158; nota do resultado na 0.2.159; Pendente na 0.2.160; parecidos e conversão na 0.2.161; motivos na 0.2.162; duplicados na 0.2.163; link na nota e enviada Pendente na 0.2.164; mesmo pedido e notas de status na 0.2.168; funis por palavra-chave na 0.2.184)
 
 ## Objetivo
 O **Radar Caixa Escolar MG** é um robô local (Python, repositório
@@ -35,6 +35,17 @@ até o resultado, sem digitar nada.
   - **ao aprovar no portal** (vazio = não move; o cartão fica Pendente onde estiver).
 - **Palavras-chave que viram cartão**: as do Radar, com caixa de marcar
   (nenhuma = todas). Ignora caixa e acento.
+- **Funis por palavra-chave** (0.2.184): regras "palavra → funil" (ex.:
+  **certificado → Certificados**), cada uma com as suas etapas (novos, ao
+  enviar, ao aprovar). O orçamento entra na regra se a palavra estiver nas
+  palavras-chave que o Radar achou **ou** na descrição dos itens (ignora caixa
+  e acento; "certificado" pega "certificados"). Vale a primeira regra que
+  bater; quem bate numa regra entra mesmo sem a palavra-chave marcada acima.
+  Funil da regra apagado ou arquivado: o cartão vai para o funil padrão. Só
+  para cartões novos; os existentes ficam onde estão e avançam nas etapas do
+  funil em que estão. O Radar só acha o que estiver nas palavras-chave dele: a
+  palavra precisa estar cadastrada no Radar (ou aparecer nos itens de
+  orçamentos que ele já acha).
 - **Ao ligar, trazer**: os abertos agora e os que surgirem (padrão), só os que
   surgirem daqui para frente, ou todo o histórico (os encerrados entram já
   ganhos ou perdidos). "Surgir" = o Radar analisou o orçamento depois da data

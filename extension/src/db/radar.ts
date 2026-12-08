@@ -85,7 +85,22 @@ export interface RadarSyncConfig {
   ativadoEm: string;
   /** Decisões do usuário sobre orçamentos parecidos com cartões que já existem (por idBudget). */
   decisoes?: Record<string, RadarDecisao>;
+  /** 0.2.184: orçamentos com esta palavra-chave vão para outro funil (a primeira regra que bater vale). */
+  rotas?: RadarRota[];
 }
+
+/** Regra "palavra-chave → funil": o orçamento com a palavra (nas palavras-chave que o Radar achou ou
+ * na descrição dos itens; ignora caixa e acento, e "certificado" pega "certificados") vira cartão neste funil. */
+export interface RadarRota {
+  termo: string;
+  pipelineId: string;
+  stageEntrada?: string | null;
+  stageEnviada?: string | null;
+  stageGanha?: string | null;
+}
+
+/** Funil e etapas de um cartão do Radar. */
+export type RadarDestino = Pick<RadarSyncConfig, "pipelineId" | "stageEntrada" | "stageEnviada" | "stageGanha">;
 
 /** "criar" = cartão novo mesmo assim; "ignorar" = não criar; "usar:<id>" = vincular ao cartão existente. */
 export type RadarDecisao = "criar" | "ignorar" | `usar:${string}`;
@@ -171,11 +186,33 @@ export function radarEstado(o: Pick<RadarOportunidade, "statusPortal">): RadarEs
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-/** Passa no filtro de palavras-chave (vazio = todas). */
-export function radarTemTermo(o: Pick<RadarOportunidade, "termos">, termos: string[] | undefined): boolean {
+/** Passa no filtro de palavras-chave (vazio = todas). Quem bate numa regra de funil passa sempre. */
+export function radarTemTermo(o: Pick<RadarOportunidade, "termos"> & Partial<Pick<RadarOportunidade, "itens" | "iniciativa">>, termos: string[] | undefined, rotas?: RadarRota[]): boolean {
+  if (rotas?.some((r) => radarBateRota(o, r))) return true;
   const quer = (termos ?? []).map(semAcento).filter(Boolean);
   if (!quer.length) return true;
   return o.termos.some((t) => quer.includes(semAcento(t)));
+}
+
+/** O orçamento tem a palavra da regra (nas palavras-chave achadas pelo Radar ou nos itens). */
+export function radarBateRota(o: Pick<RadarOportunidade, "termos"> & Partial<Pick<RadarOportunidade, "itens" | "iniciativa">>, r: Pick<RadarRota, "termo">): boolean {
+  const quer = semAcento(r.termo);
+  if (!quer) return false;
+  const textos = [...o.termos, ...(o.itens ?? []).map((i) => i.descricao ?? ""), o.iniciativa ?? ""];
+  return textos.some((t) => semAcento(t).includes(quer));
+}
+
+/** Funil e etapas do cartão novo: a primeira regra que bater (com funil válido) ou o funil padrão. */
+export function radarDestino(o: RadarOportunidade, cfg: RadarSyncConfig, funilExiste: (id: string) => boolean = () => true): RadarDestino {
+  const r = cfg.rotas?.find((x) => x.pipelineId && funilExiste(x.pipelineId) && radarBateRota(o, x));
+  return r ? { pipelineId: r.pipelineId, stageEntrada: r.stageEntrada, stageEnviada: r.stageEnviada, stageGanha: r.stageGanha } : cfg;
+}
+
+/** Etapas para um cartão que já existe: as do funil em que ele está (regra ou padrão). */
+function destinoDoFunil(cfg: RadarSyncConfig, pipelineId: string): RadarDestino | null {
+  if (pipelineId === cfg.pipelineId) return cfg;
+  const r = cfg.rotas?.find((x) => x.pipelineId === pipelineId);
+  return r ? { pipelineId: r.pipelineId, stageEntrada: r.stageEntrada, stageEnviada: r.stageEnviada, stageGanha: r.stageGanha } : null;
 }
 
 /** Por que um orçamento ficou de fora (para a tela de configurações). */
@@ -194,7 +231,7 @@ export const RADAR_MOTIVO_TEXTO: Record<RadarMotivo, string> = {
 export function radarMotivoFora(o: RadarOportunidade, cfg: RadarSyncConfig): RadarMotivo | null {
   if (o.situacao === "descartada") return "descartada";
   if (o.arquivado && !o.statusPortal) return "arquivada";
-  if (!radarTemTermo(o, cfg.termos)) return "termos";
+  if (!radarTemTermo(o, cfg.termos, cfg.rotas)) return "termos";
   if (cfg.inicio === "historico") return null;
   const nova = !!o.encontradoEm && new Date(o.encontradoEm).getTime() >= new Date(cfg.ativadoEm).getTime();
   if (nova) return null;
@@ -474,9 +511,10 @@ function stageDoFunil(db: DatabaseSync, pipelineId: string, stageId: string | nu
 function aplicarEstado(db: DatabaseSync, ctx: DbContext, cfg: RadarSyncConfig, dealId: string, o: RadarOportunidade, e: RadarEstado): void {
   const card = getCardRow(db, dealId);
   if (!card || (card.status !== "open" && card.status !== "pending")) return;
-  const alvo =
-    e === "enviada" ? stageDoFunil(db, cfg.pipelineId, cfg.stageEnviada) : e === "ganha" ? stageDoFunil(db, cfg.pipelineId, cfg.stageGanha) : null;
-  if (alvo && card.pipeline_id === cfg.pipelineId && card.stage_id !== alvo) moveCard(db, ctx, dealId, { stageId: alvo });
+  // Etapas do funil em que o cartão está (o padrão ou o de uma regra); movido para outro funil, não move.
+  const d = destinoDoFunil(cfg, card.pipeline_id);
+  const alvo = !d ? null : e === "enviada" ? stageDoFunil(db, d.pipelineId, d.stageEnviada) : e === "ganha" ? stageDoFunil(db, d.pipelineId, d.stageGanha) : null;
+  if (alvo && card.stage_id !== alvo) moveCard(db, ctx, dealId, { stageId: alvo });
   if (PENDENTE[e] && card.status !== "pending") setCardStatus(db, ctx, dealId, { status: "pending" });
 }
 
@@ -581,6 +619,7 @@ export function syncRadar(db: DatabaseSync, ctx: DbContext, cfg: RadarSyncConfig
   };
   if (!one(db, "SELECT 1 FROM pipeline WHERE id = ? AND deleted_at IS NULL AND archived_at IS NULL", cfg.pipelineId))
     throw new Error("O funil escolhido para o Radar não existe mais ou está arquivado. Escolha outro em Configurações → Integrações → Radar.");
+  const funilAtivo = (id: string) => !!one(db, "SELECT 1 FROM pipeline WHERE id = ? AND deleted_at IS NULL AND archived_at IS NULL", id);
   out.convertidos = radarConverterFechados(db, ctx);
   for (const o of lista) {
     try {
@@ -626,9 +665,10 @@ export function syncRadar(db: DatabaseSync, ctx: DbContext, cfg: RadarSyncConfig
         }
         if (!r) {
           const orgId = organizacaoDaEscola(db, ctx, o);
-          const stageId = stageDoFunil(db, cfg.pipelineId, e === "entrada" ? cfg.stageEntrada : (cfg.stageEnviada ?? cfg.stageEntrada)) ?? undefined;
+          const dest = radarDestino(o, cfg, funilAtivo);
+          const stageId = stageDoFunil(db, dest.pipelineId, e === "entrada" ? dest.stageEntrada : (dest.stageEnviada ?? dest.stageEntrada)) ?? undefined;
           const dealId = createCard(db, ctx, {
-            pipelineId: cfg.pipelineId,
+            pipelineId: dest.pipelineId,
             stageId,
             title: radarTitulo(o),
             description: radarDescricao(o),
