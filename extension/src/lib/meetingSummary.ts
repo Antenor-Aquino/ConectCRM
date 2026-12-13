@@ -38,7 +38,7 @@ export function summaryPrompt(transcript: string, ctx: { cardTitle?: string | nu
       '"proximosPassos": [{"acao": string, "responsavel": string|null, "prazo": string|null}], "devolutivas": string[], "reclamacoes": string[], "sugestoes": string[], ' +
       '"proximaReuniao": {"data": "AAAA-MM-DD", "hora": "HH:MM"|null, "duracaoMin": number|null, "assunto": string, "tipo": string|null} | null}',
     "- titulo: assunto da reunião em poucas palavras; resumo: 3 a 6 frases, tom executivo.",
-    "- Em cada item das listas, comece com um rótulo curto seguido de dois-pontos (ex.: \"Migração financeira: validar as planilhas com o Camilo\"); o rótulo vai em negrito na nota.",
+    "- Em cada item das listas, comece com um rótulo curto seguido de dois-pontos (ex.: \"Migração financeira: validar as planilhas com o Camilo\"); o rótulo vai em negrito na nota. Texto puro: não use markdown (nada de ** ou #).",
     "- clima: o tom geral do cliente na reunião; climaMotivo: uma frase explicando. decisoes: o que ficou decidido.",
     "- pontosAtencao: riscos, objeções, prazos apertados, insatisfação; demandas: o que o cliente pediu; devolutivas: o que ficamos de responder/enviar ao cliente.",
     "- Listas vazias quando não houver.",
@@ -120,6 +120,7 @@ export function parseSummary(answer: string): MeetingSummary {
 
 /** Resumo → texto da nota (para revisar antes de salvar). */
 export function summaryNote(s: MeetingSummary, fileName: string): string {
+  s = { ...s, ...Object.fromEntries((["decisoes", "pontosRelevantes", "pontosAtencao", "demandas", "devolutivas", "reclamacoes", "sugestoes"] as const).map((k) => [k, s[k].map((x) => x.replace(/\*\*/g, ""))])), proximosPassos: s.proximosPassos.map((p) => ({ ...p, acao: p.acao.replace(/\*\*/g, "") })) };
   const sec = (title: string, items: string[]) => (items.length ? [`${title}:`, ...items.map((i) => `- ${i}`), ""] : []);
   const dt = s.proximaReuniao ? `${s.proximaReuniao.data.split("-").reverse().join("/")}${s.proximaReuniao.hora ? ` às ${s.proximaReuniao.hora}` : ""}` : "";
   return [
@@ -197,11 +198,25 @@ export async function summarizeMeeting(
 // ---------- Nota rica (HTML) com gráfico e fluxo ----------
 
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-/** "Rótulo: detalhe" → <strong>Rótulo:</strong> detalhe. */
-const labeled = (t: string) => {
-  const m = t.match(/^([^:]{2,60}):\s+(.+)$/s);
-  return m ? `<strong>${esc(m[1]!)}:</strong> ${esc(m[2]!)}` : esc(t);
+/**
+ * "Rótulo: detalhe" → <strong>Rótulo:</strong> detalhe. A IA às vezes manda o
+ * negrito em markdown ("**Rótulo:** detalhe"): vira negrito também, sem os asteriscos.
+ */
+export const labeled = (t: string) => {
+  const md = t.trim().match(/^\*\*(.{1,80}?)\*\*\s*:?\s*(.*)$/s);
+  if (md) {
+    const label = md[1]!.replace(/:$/, "");
+    return md[2] ? `<strong>${esc(label)}:</strong> ${inlineMd(md[2])}` : `<strong>${esc(label)}</strong>`;
+  }
+  const m = t.match(/^([^:*]{2,60}):\s+(.+)$/s);
+  return m ? `<strong>${esc(m[1]!)}:</strong> ${inlineMd(m[2]!)}` : inlineMd(t);
 };
+/** Negrito/itálico em markdown no meio do texto → HTML (o resto escapado). */
+const inlineMd = (t: string) =>
+  esc(t)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>")
+    .replace(/\*\*/g, "");
 const svgImg = (svg: string, alt: string) => {
   const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(svg)));
   return `<img src="data:image/svg+xml;base64,${b64}" alt="${esc(alt)}">`;

@@ -4,9 +4,10 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { htmlToText, isRichNote, noteBodyText, noteInlineDocIds, plainToHtml, RICH_PREFIX } from "../src/lib/richNote";
 import { sanitizeNoteHtml } from "../src/lib/richSanitize";
-import { panoramaSvg, parseSummary, stepsFlowSvg, summaryHtml } from "../src/lib/meetingSummary";
+import { labeled, panoramaSvg, parseSummary, stepsFlowSvg, summaryHtml } from "../src/lib/meetingSummary";
+import { readFileSync } from "node:fs";
 import { buildNotePdf, noteBlocks } from "../src/lib/notePdf";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName } from "pdf-lib";
 import { typeRich } from "./fixtures/richEditor";
 
 const calls: { method: string; params: unknown }[] = [];
@@ -93,7 +94,38 @@ describe("resumo de reunião rico", () => {
   });
 });
 
+describe("rótulos com markdown da IA", () => {
+  it("**Rótulo:** detalhe vira negrito, sem os asteriscos", () => {
+    expect(labeled("**Atraso da migração:** o cliente aguardava retorno")).toBe("<strong>Atraso da migração:</strong> o cliente aguardava retorno");
+    expect(labeled("**Prazo dos arquivos**: link por 3 dias")).toBe("<strong>Prazo dos arquivos:</strong> link por 3 dias");
+    expect(labeled("Perseus Pay: reenviar para o **Ziel**")).toBe("<strong>Perseus Pay:</strong> reenviar para o <strong>Ziel</strong>");
+    expect(labeled("Sem rótulo **solto")).toBe("Sem rótulo solto");
+    // Notas já salvas com os asteriscos aparecem com negrito.
+    expect(noteBodyText(`${RICH_PREFIX}<li><mark>**Atraso:** o cliente</mark></li>`)).toBe("- Atraso: o cliente");
+  });
+});
+
 describe("PDF da nota", () => {
+  it("com a fonte Inter embutida (acentos ok; emoji some)", async () => {
+    const dir = "../node_modules/@fontsource/inter/files/";
+    const f = (n: string) => new Uint8Array(readFileSync(`${dir}inter-latin-${n}.woff`));
+    const fonts = { r: f("400-normal"), b: f("700-normal"), i: f("400-italic"), bi: f("700-italic") };
+    const bytes = await buildNotePdf(
+      { body: `${RICH_PREFIX}<h2>Ação e migração</h2><p><mark><strong>Prazo dos arquivos:</strong> o link fica 3 dias</mark> 😀 → fim</p>`, created_at: "2026-12-07T10:00:00Z" },
+      { title: "FACESF" },
+      async () => null,
+      fonts,
+    );
+    const doc = await PDFDocument.load(bytes);
+    const fontNames = doc.context
+      .enumerateIndirectObjects()
+      .map(([, o]) => (o as unknown as { get?: (k: PDFName) => unknown }).get?.(PDFName.of("BaseFont"))?.toString())
+      .filter(Boolean) as string[];
+    expect(fontNames.some((n) => /Inter/.test(n))).toBe(true);
+    expect(fontNames.some((n) => /Helvetica/.test(n))).toBe(false);
+    expect(doc.getPageCount()).toBe(1);
+  });
+
   it("monta os blocos e gera um PDF válido (com imagem e tabela)", async () => {
     const html = summaryHtml(parseSummary(answer), "reuniao.txt");
     const blocks = noteBlocks(html);
