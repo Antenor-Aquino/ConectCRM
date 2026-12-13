@@ -97,7 +97,16 @@ export function NotificationBell({ onOpen }: { onOpen?: (link: NotificationLink)
                     {body}
                   </button>
                 ) : (
-                  <div className={cls}>{body}</div>
+                  // Sem tela para abrir: o clique alterna lida / não lida.
+                  <button
+                    type="button"
+                    data-notification-toggle
+                    title={n.read ? "Marcar como não lida" : "Marcar como lida"}
+                    className={cn(cls, "hover:bg-gray-50 dark:hover:bg-white/5")}
+                    onClick={() => void markRead(n.id, !n.read)}
+                  >
+                    {body}
+                  </button>
                 )}
                 <button
                   type="button"
