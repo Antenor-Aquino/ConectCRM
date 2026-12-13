@@ -5,6 +5,7 @@ import { call, DATA_CHANGED_EVENT, exportDatabase, systemCall, TRASH_EVENT } fro
 import { checkAutoBackup, type AutoBackupCheck } from "../lib/autoBackup";
 import { checkBackupCleanup, type CleanupCheck } from "../lib/backupCleanup";
 import { BackupCleanupModal } from "./components/BackupCleanupModal";
+import { BackupOverlay } from "./components/BackupOverlay";
 import { checkDocumentExpiry, deleteOrphans } from "../lib/documentFiles";
 import { checkDocBackup, type DocBackupCheck } from "../lib/docBackup";
 import type { OpenCardMessage } from "../rpc/protocol";
@@ -553,6 +554,7 @@ function Main() {
             });
           }}
         />
+        <BackupOverlay />
         {backupPending && (
           <AutoBackupPermissionModal
             handle={backupPending.handle}

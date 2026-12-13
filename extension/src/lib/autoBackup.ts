@@ -5,6 +5,7 @@
 import { addNotification } from "./notifications";
 import { loadBackupFolderHandle, type PermissionedDirectoryHandle } from "./backupFolder";
 import { errorText } from "./errors";
+import { backupProgress } from "./backupProgress";
 import { exportSettings, SETTINGS_BACKUP_FILE, settingsJson } from "./settingsTransfer";
 
 export type BackupFrequency = "daily" | "weekly";
@@ -17,6 +18,8 @@ export interface AutoBackupSettings {
   /** Quantos backups automáticos manter (0 = todos). Os mais antigos são apagados da pasta. */
   keepDaily: number;
   keepWeekly: number;
+  /** Quanto durou o último backup (ms): estimativa do tempo restante na abertura. */
+  lastDurationMs?: number | null;
 }
 
 const KEY = "conectcrm-auto-backup";
@@ -93,12 +96,31 @@ async function writeSettingsCopy(handle: FileSystemDirectoryHandle): Promise<voi
 /** Grava o arquivo na pasta e registra a data (backup automático ou "Fazer backup agora").
  * Os documentos do GED têm backup próprio (lib/docBackup). */
 export async function writeBackup(
-  getBytes: () => Promise<Uint8Array>,
+  getBytes: (onProgress?: (done: number, total: number) => void) => Promise<Uint8Array>,
   handle: PermissionedDirectoryHandle,
   settings: AutoBackupSettings,
   filename = autoBackupFilename(settings.frequency),
+  /** Mostra a janela "Fazendo o backup do dia" (backup ao abrir o CRM). */
+  announce = false,
 ): Promise<string> {
-  const bytes = await getBytes();
+  const t0 = Date.now();
+  if (announce) backupProgress.dbStart(settings.lastDurationMs ?? null);
+  try {
+    return await doWrite(getBytes, handle, settings, filename, announce, t0);
+  } finally {
+    if (announce) backupProgress.dbEnd();
+  }
+}
+
+async function doWrite(
+  getBytes: (onProgress?: (done: number, total: number) => void) => Promise<Uint8Array>,
+  handle: PermissionedDirectoryHandle,
+  settings: AutoBackupSettings,
+  filename: string,
+  announce: boolean,
+  t0: number,
+): Promise<string> {
+  const bytes = await getBytes(announce ? backupProgress.dbChunk : undefined);
   const file = await handle.getFileHandle(filename, { create: true });
   const writable = await file.createWritable();
   await writable.write(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/x-sqlite3" }));
@@ -106,7 +128,7 @@ export async function writeBackup(
   // Configurações fora do banco (sem senhas e chaves), sempre a mais recente.
   await writeSettingsCopy(handle).catch(() => {});
   const pruned = await pruneBackups(handle, settings).catch(() => 0);
-  await saveAutoBackupSettings({ ...settings, lastRunAt: new Date().toISOString(), folderName: handle.name });
+  await saveAutoBackupSettings({ ...settings, lastRunAt: new Date().toISOString(), folderName: handle.name, lastDurationMs: Date.now() - t0 });
   await addNotification({
     kind: "success",
     title: "Backup concluído",
@@ -123,14 +145,14 @@ export type AutoBackupCheck =
 
 /** Chamada ao abrir o CRM. Sem permissão (o Chrome pede de novo após reiniciar),
  * devolve "needs-permission" para a tela pedir a autorização com um clique. */
-export async function checkAutoBackup(getBytes: () => Promise<Uint8Array>): Promise<AutoBackupCheck> {
+export async function checkAutoBackup(getBytes: (onProgress?: (done: number, total: number) => void) => Promise<Uint8Array>): Promise<AutoBackupCheck> {
   const settings = await loadAutoBackupSettings();
   if (!settings.enabled || !isBackupDue(settings.frequency, settings.lastRunAt)) return { status: "skipped" };
   const handle = await loadBackupFolderHandle();
   if (!handle) return { status: "skipped" };
   if ((await handle.queryPermission({ mode: "readwrite" })) !== "granted") return { status: "needs-permission", handle, settings };
   try {
-    await writeBackup(getBytes, handle, settings);
+    await writeBackup(getBytes, handle, settings, undefined, true);
     return { status: "done" };
   } catch (err) {
     const message = errorText(err);

@@ -75,15 +75,17 @@ export async function systemCall<T>(method: SystemMethod, params: Record<string,
 }
 
 /** Cópia do banco em bytes, buscada em partes (as mensagens têm limite de 64 MB). */
-export async function exportDatabase(): Promise<Uint8Array> {
+export async function exportDatabase(onProgress?: (done: number, total: number) => void): Promise<Uint8Array> {
   const { token, size } = await systemCall<{ token: string; size: number }>("system.exportBegin");
   const out = new Uint8Array(size);
   for (let offset = 0; offset < size; ) {
+    onProgress?.(offset, size);
     const part = base64ToBytes(await systemCall<string>("system.exportChunk", { token, offset }));
     if (!part.length) throw new Error("Falha ao exportar o banco.");
     out.set(part, offset);
     offset += part.length;
   }
+  onProgress?.(size, size);
   return out;
 }
 

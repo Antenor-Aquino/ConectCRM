@@ -36,7 +36,7 @@ export function AutoBackupPermissionModal({ handle, settings, onClose }: { handl
                 setError("Permissão não concedida. O backup não pôde rodar.");
                 return;
               }
-              await writeBackup(exportDatabase, handle, settings);
+              await writeBackup(exportDatabase, handle, settings, undefined, true);
               onClose();
             } catch (e) {
               setError(errorText(e));
