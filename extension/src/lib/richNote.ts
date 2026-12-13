@@ -59,6 +59,17 @@ export function noteBodyText(body: string): string {
   return isRichNote(body) ? htmlToText(richHtml(body)) : body;
 }
 
+/** Atividade a partir da nota: 1ª linha com texto = título; o resto = descrição. */
+export function noteToActivity(body: string): { title: string; description: string } {
+  const lines = noteBodyText(body)
+    .replace(/\[imagem(:[\w-]+)?\]/g, "")
+    .split("\n")
+    .map((l) => l.replace(/\s+$/, ""));
+  const i = lines.findIndex((l) => l.trim());
+  if (i < 0) return { title: "", description: "" };
+  return { title: lines[i]!.trim().replace(/^[-•]\s+/, ""), description: lines.slice(i + 1).join("\n").trim() };
+}
+
 /** Documentos do GED mostrados dentro do texto (imagens). */
 export function noteInlineDocIds(body: string): string[] {
   const re = isRichNote(body) ? /data-doc-id="([\w-]+)"/g : /\[imagem:([\w-]+)\]/g;

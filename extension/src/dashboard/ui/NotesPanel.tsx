@@ -4,8 +4,8 @@
 // arrastadas ou escolhidas vão para o GED (tipo "Foto/imagem", vinculadas ao
 // registro) e ficam no lugar onde foram postas. Notas antigas (texto simples)
 // continuam aparecendo como antes e viram texto rico ao serem editadas.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, FileDown, ImagePlus, Loader2, Paperclip, Pencil, Pin, Trash2, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { CalendarPlus, Check, Copy, FileDown, ImagePlus, Loader2, Paperclip, Pencil, Pin, Trash2, X } from "lucide-react";
 import { TaButton, cn } from "@tailadmin";
 import { call } from "../../rpc/client";
 import type { Note, NoteEntity } from "../../db/notes";
@@ -13,7 +13,7 @@ import { formatDateTime } from "../../lib/format";
 import { errorText } from "../../lib/errors";
 import { createDocumentsFrom, fetchVersion } from "../../lib/documentFiles";
 import { MAX_UPLOAD_BYTES } from "../../lib/files";
-import { isRichNote, noteBodyText, noteInlineDocIds, plainToHtml, RICH_PREFIX, richHtml } from "../../lib/richNote";
+import { isRichNote, noteBodyText, noteInlineDocIds, noteToActivity, plainToHtml, RICH_PREFIX, richHtml } from "../../lib/richNote";
 import { sanitizeNoteHtml } from "../../lib/richSanitize";
 import { DocumentViewer } from "../documents/DocumentViewer";
 import { FileTypeIcon } from "../documents/docUi";
@@ -25,6 +25,9 @@ import { RichEditor, type RichEditorHandle } from "./RichEditor";
 import { ImproveWithAiButton } from "./ImproveWithAi";
 import type { VoiceActivity } from "../../lib/voiceActivity";
 import "./richNote.css";
+
+// Lazy: a janela de atividade só carrega ao agendar (e evita import circular).
+const TaskModal = lazy(() => import("../tasks/TaskModal").then((m) => ({ default: m.TaskModal })));
 
 type NoteDoc = Note["documents"][number];
 
@@ -480,6 +483,8 @@ export function NotesPanel({
   const [newKey, setNewKey] = useState(0);
   const [viewing, setViewing] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  /** Atividade sendo agendada a partir de uma nota. */
+  const [scheduling, setScheduling] = useState<{ title: string; description: string } | null>(null);
   const load = useCallback(() => call("notes.list", { entityType, entityId }).then(setNotes), [entityId]);
   useEffect(() => {
     void load();
@@ -566,9 +571,21 @@ export function NotesPanel({
                     {formatDateTime(n.created_at)}
                     {n.edited_at && <span title={`Editada em ${formatDateTime(n.edited_at)}`}> · editada</span>}
                   </span>
+                  {entityType !== "activity" && (
+                    <button
+                      type="button"
+                      className="ml-auto hover:text-brand-600"
+                      title="Agendar atividade (título = 1ª linha da nota; descrição = o resto)"
+                      aria-label="Agendar atividade a partir da nota"
+                      data-note-schedule
+                      onClick={() => setScheduling(noteToActivity(n.body))}
+                    >
+                      <CalendarPlus size={14} />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className={cn("ml-auto hover:text-brand-600", copiedId === n.id && "text-success-600")}
+                    className={cn(entityType === "activity" && "ml-auto", "hover:text-brand-600", copiedId === n.id && "text-success-600")}
                     title={copiedId === n.id ? "Copiado" : "Copiar o texto da nota"}
                     aria-label="Copiar nota"
                     data-note-copy
@@ -642,6 +659,21 @@ export function NotesPanel({
         {notes.length === 0 && <p className="text-theme-sm text-gray-400">Nenhuma nota.</p>}
       </ul>
       {viewing && <DocumentViewer documentId={viewing} onClose={() => setViewing(null)} />}
+      {scheduling && entityType !== "activity" && (
+        <Suspense fallback={null}>
+          <TaskModal
+            request={{
+              ...(entityType === "deal" ? { dealId: entityId } : entityType === "person" ? { personId: entityId } : { organizationId: entityId }),
+              fromNote: scheduling,
+            }}
+            onClose={() => setScheduling(null)}
+            onSaved={() => {
+              setScheduling(null);
+              void after();
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

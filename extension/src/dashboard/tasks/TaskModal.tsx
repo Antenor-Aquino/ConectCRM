@@ -69,6 +69,8 @@ export interface TaskRequest {
   copyFrom?: string;
   /** Vem de uma tarefa do To Do ("Criar atividade no CRM"): título, descrição e dia já preenchidos. */
   fromTodo?: { title: string; description?: string | null; dueDate?: string | null };
+  /** Botão "Agendar atividade" da nota: título (1ª linha) e descrição (o resto); tipo padrão Tarefa. */
+  fromNote?: { title: string; description: string };
   /** Pedido por voz na nota do cartão: tipo, título, data/hora e lembrete do contato já preenchidos. */
   voice?: VoiceActivity;
 }
@@ -168,8 +170,8 @@ export function TaskModal({
   const [duplicating, setDuplicating] = useState(false);
   const [existing, setExisting] = useState<Activity | null>(null);
   const voice = request.voice;
-  const [title, setTitle] = useState(voice?.title ?? request.fromTodo?.title ?? "");
-  const [description, setDescription] = useState(voice?.description ?? request.fromTodo?.description ?? "");
+  const [title, setTitle] = useState(voice?.title ?? request.fromTodo?.title ?? request.fromNote?.title ?? "");
+  const [description, setDescription] = useState(voice?.description ?? request.fromTodo?.description ?? request.fromNote?.description ?? "");
   const [inTodo, setInTodo] = useState<string | null>(null);
   /** Já digitou algo: o carregamento (que pode chegar depois) não apaga o título/descrição. */
   const typed = useRef(false);
