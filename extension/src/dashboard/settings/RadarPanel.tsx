@@ -2,14 +2,14 @@
 // robô local, funil e etapas de destino, palavras-chave, de onde começar e a
 // leitura (a cada 10 min com o Chrome aberto, ou "Sincronizar agora").
 import { useEffect, useState } from "react";
-import { Plug, Power, RefreshCw } from "lucide-react";
+import { Plug, Plus, Power, RefreshCw, Trash2 } from "lucide-react";
 import { TaButton, TaInput, TaPanel, TaSelect } from "@tailadmin";
 import { call } from "../../rpc/client";
 import { errorText } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 import { fetchRadar, loadRadar, radarBaseUrl, requestRadarPermission, saveRadar, type RadarSettings } from "../../lib/radar";
 import { RADAR_MOTIVO_TEXTO, type RadarDecisao, type RadarDuplicado, type RadarMotivo } from "../../db/radar";
-import type { RadarInicio, RadarSyncResult } from "../../db/radar";
+import type { RadarInicio, RadarRota, RadarSyncResult } from "../../db/radar";
 import { useSession } from "../session";
 import { Field } from "../ui/form";
 
@@ -207,6 +207,33 @@ export function RadarPanel() {
           </p>
         </div>
 
+        <div className="space-y-2" data-radar-rotas>
+          <p className="font-medium text-gray-800 dark:text-white/90">Funis por palavra-chave</p>
+          <p className="text-theme-xs text-gray-500">
+            O orçamento com a palavra (nas palavras-chave achadas pelo Radar ou na descrição dos itens; ignora maiúsculas e acentos, e “certificado” pega
+            “certificados”) vira cartão no funil escolhido aqui, e não no funil acima. Entra mesmo sem a palavra-chave marcada acima. Vale para os cartões
+            novos; os que já existem ficam onde estão.
+          </p>
+          {s.rotas.map((r, i) => (
+            <RotaEditor
+              key={i}
+              rota={r}
+              pipelines={pipelines}
+              onChange={(nova) => void save({ rotas: s.rotas.map((x, j) => (j === i ? nova : x)) })}
+              onRemove={() => void save({ rotas: s.rotas.filter((_, j) => j !== i) })}
+            />
+          ))}
+          <TaButton
+            size="sm"
+            variant="outline"
+            startIcon={<Plus size={14} />}
+            onClick={() => void save({ rotas: [...s.rotas, { termo: "", pipelineId: "", stageEntrada: null, stageEnviada: null, stageGanha: null }] })}
+            data-radar-rota-add
+          >
+            Adicionar regra
+          </TaButton>
+        </div>
+
         <Field label="Ao ligar, trazer" hint={INICIO.find((x) => x.value === s.inicio)?.hint}>
           <TaSelect value={s.inicio} onChange={(e) => void save({ inicio: e.target.value as RadarInicio })} data-radar-inicio>
             {INICIO.map((x) => (
@@ -325,5 +352,56 @@ export function RadarPanel() {
         )}
       </div>
     </TaPanel>
+  );
+}
+
+/** Uma regra "palavra-chave → funil" com as etapas do funil dela. */
+function RotaEditor({ rota, pipelines, onChange, onRemove }: { rota: RadarRota; pipelines: Opt[]; onChange: (r: RadarRota) => void; onRemove: () => void }) {
+  const [termo, setTermo] = useState(rota.termo);
+  const [stages, setStages] = useState<Opt[]>([]);
+  useEffect(() => setTermo(rota.termo), [rota.termo]);
+  useEffect(() => {
+    if (!rota.pipelineId) return setStages([]);
+    void call("stages.list", { pipelineId: rota.pipelineId }).then((st) => setStages(st.map((x) => ({ id: x.id, name: x.name }))));
+  }, [rota.pipelineId]);
+  const etapa = (label: string, key: "stageEntrada" | "stageEnviada" | "stageGanha", empty: string) => (
+    <Field label={label}>
+      <TaSelect value={rota[key] ?? ""} onChange={(e) => onChange({ ...rota, [key]: e.target.value || null })} disabled={!rota.pipelineId} data-radar-rota-stage={key}>
+        <option value="">{empty}</option>
+        {stages.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}
+          </option>
+        ))}
+      </TaSelect>
+    </Field>
+  );
+  return (
+    <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700" data-radar-rota>
+      <div className="grid gap-x-4 md:grid-cols-2">
+        <Field label="Palavra-chave">
+          <TaInput value={termo} onChange={(e) => setTermo(e.target.value)} onBlur={() => termo !== rota.termo && onChange({ ...rota, termo: termo.trim() })} placeholder="Ex.: certificado" data-radar-rota-termo />
+        </Field>
+        <Field label="Vai para o funil">
+          <TaSelect value={rota.pipelineId} onChange={(e) => onChange({ ...rota, pipelineId: e.target.value, stageEntrada: null, stageEnviada: null, stageGanha: null })} data-radar-rota-pipeline>
+            <option value="">Escolha um funil comercial</option>
+            {pipelines.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </TaSelect>
+        </Field>
+        {etapa("Etapa dos orçamentos novos", "stageEntrada", "Primeira etapa do funil")}
+        {etapa("Ao enviar a proposta no portal", "stageEnviada", "Não mover")}
+        {etapa("Ao aprovar no portal", "stageGanha", "Não mover")}
+        <div className="flex items-end justify-end pb-4">
+          <TaButton size="sm" variant="outline" startIcon={<Trash2 size={14} />} onClick={onRemove} data-radar-rota-remove>
+            Remover regra
+          </TaButton>
+        </div>
+      </div>
+      {(!rota.termo.trim() || !rota.pipelineId) && <p className="text-theme-xs text-warning-600">Preencha a palavra-chave e o funil para a regra valer.</p>}
+    </div>
   );
 }
