@@ -3,6 +3,7 @@
 // vão para o GED ao salvar a nota), vídeo do YouTube/Vimeo e tabela.
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { DOMSerializer } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import Youtube from "@tiptap/extension-youtube";
@@ -59,6 +60,10 @@ export interface RichEditorHandle {
   getHtml: () => string;
   isEmpty: () => boolean;
   focus: () => void;
+  /** Trecho selecionado (posições e HTML), ou null sem seleção. */
+  getSelection: () => { from: number; to: number; html: string } | null;
+  /** Troca o trecho [from, to] (ou tudo, sem posições) pelo HTML — dá para desfazer com Ctrl+Z. */
+  replaceHtml: (html: string, range?: { from: number; to: number } | null) => void;
 }
 
 export const RichEditor = forwardRef<
@@ -72,8 +77,10 @@ export const RichEditor = forwardRef<
     onOtherFiles?: (files: File[]) => boolean;
     onEscape?: () => void;
     minHeight?: number;
+    /** Botões extras no fim da barra (ex.: Melhorar com IA). */
+    toolbarExtra?: React.ReactNode;
   }
->(function RichEditor({ initialHtml, onChange, placeholder, autoFocus, onOtherFiles, onEscape, minHeight = 96 }, ref) {
+>(function RichEditor({ initialHtml, onChange, placeholder, autoFocus, onOtherFiles, onEscape, minHeight = 96, toolbarExtra }, ref) {
   const files = useRef(new Map<string, File>());
   const handleFiles = (list: File[], editor: Editor | null): boolean => {
     if (!list.length || !editor) return false;
@@ -147,6 +154,18 @@ export const RichEditor = forwardRef<
       getHtml: () => editor?.getHTML() ?? "",
       isEmpty: () => !editor || (editor.isEmpty && !editor.getHTML().includes("<img") && !editor.getHTML().includes("<iframe")),
       focus: () => editor?.commands.focus(),
+      getSelection: () => {
+        if (!editor || editor.state.selection.empty) return null;
+        const { from, to } = editor.state.selection;
+        const div = document.createElement("div");
+        div.appendChild(DOMSerializer.fromSchema(editor.schema).serializeFragment(editor.state.doc.slice(from, to).content));
+        return { from, to, html: div.innerHTML };
+      },
+      replaceHtml: (html, range) => {
+        if (!editor) return;
+        if (range) editor.chain().focus().insertContentAt({ from: range.from, to: range.to }, html).run();
+        else editor.chain().focus().setContent(html, { emitUpdate: true }).run();
+      },
     }),
     [editor], // eslint-disable-line react-hooks/exhaustive-deps
   );
@@ -287,6 +306,12 @@ export const RichEditor = forwardRef<
         <B title="Refazer (Ctrl+Y)" on={() => c().redo().run()}>
           <Redo2 size={15} />
         </B>
+        {toolbarExtra && (
+          <>
+            {sep}
+            {toolbarExtra}
+          </>
+        )}
       </div>
       <div className="max-h-[520px] overflow-y-auto px-4 py-2.5 text-theme-sm text-gray-800 custom-scrollbar dark:text-white/90">
         <EditorContent editor={editor} />

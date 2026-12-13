@@ -22,6 +22,7 @@ import { useDraft } from "./unsaved";
 import { AudioNoteButton } from "./AudioNoteButton";
 import { MeetingTranscriptButton } from "./MeetingTranscriptButton";
 import { RichEditor, type RichEditorHandle } from "./RichEditor";
+import { ImproveWithAiButton } from "./ImproveWithAi";
 import type { VoiceActivity } from "../../lib/voiceActivity";
 import "./richNote.css";
 
@@ -329,6 +330,7 @@ export function NoteEditor({
           placeholder={placeholder ?? (allowFiles ? "Escreva uma nota… (cole ou arraste imagens e arquivos aqui)" : "Escreva uma nota… (cole ou arraste imagens aqui)")}
           onOtherFiles={addFiles}
           onEscape={onCancel}
+          toolbarExtra={<ImproveWithAiButton editor={editor} onError={setError} />}
         />
       )}
       {attachments.length > 0 && (
