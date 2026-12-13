@@ -173,7 +173,7 @@ export function PersonDetail({
           {tab === "tarefas" && <RelatedTasks filter={{ personId: p.id }} />}
           {gfActive && tab === "financeiro" && <ClientFinancePanel filter={{ personId: p.id }} onOpenCard={onOpenCard} />}
           {tab === "documentos" && <DocumentsPanel type="person" id={p.id} />}
-          {tab === "notas" && <NotesPanel entityType="person" entityId={p.id} />}
+          {tab === "notas" && <NotesPanel entityType="person" entityId={p.id} title={p.name} />}
           {tab === "historico" && <ChangeLogList table="person" id={p.id} />}
         </div>
       </div>

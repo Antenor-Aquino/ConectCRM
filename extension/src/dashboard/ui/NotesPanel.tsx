@@ -1,9 +1,11 @@
-// Notas de um registro (cartão, contato, organização, atividade): escrever,
-// editar, fixar, excluir. Links ficam clicáveis. Imagens coladas (Ctrl+V) ou
-// arrastadas vão para o GED (tipo "Foto/imagem", vinculadas ao registro) e
-// aparecem dentro da nota no lugar onde foram coladas.
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
-import { Check, Copy, ImagePlus, Paperclip, Pencil, Pin, Trash2, X } from "lucide-react";
+// Notas de um registro (cartão, contato, organização, atividade, tarefa do To Do):
+// escrever com texto rico (negrito, títulos, listas, links, imagens, vídeo,
+// tabela), editar, fixar, copiar, exportar em PDF e excluir. Imagens coladas,
+// arrastadas ou escolhidas vão para o GED (tipo "Foto/imagem", vinculadas ao
+// registro) e ficam no lugar onde foram postas. Notas antigas (texto simples)
+// continuam aparecendo como antes e viram texto rico ao serem editadas.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Copy, FileDown, ImagePlus, Loader2, Paperclip, Pencil, Pin, Trash2, X } from "lucide-react";
 import { TaButton, cn } from "@tailadmin";
 import { call } from "../../rpc/client";
 import type { Note, NoteEntity } from "../../db/notes";
@@ -11,22 +13,22 @@ import { formatDateTime } from "../../lib/format";
 import { errorText } from "../../lib/errors";
 import { createDocumentsFrom, fetchVersion } from "../../lib/documentFiles";
 import { MAX_UPLOAD_BYTES } from "../../lib/files";
+import { isRichNote, noteBodyText, noteInlineDocIds, plainToHtml, RICH_PREFIX, richHtml } from "../../lib/richNote";
+import { sanitizeNoteHtml } from "../../lib/richSanitize";
 import { DocumentViewer } from "../documents/DocumentViewer";
 import { FileTypeIcon } from "../documents/docUi";
 import { LinkedText } from "./LinkedText";
 import { useDraft } from "./unsaved";
 import { AudioNoteButton } from "./AudioNoteButton";
 import { MeetingTranscriptButton } from "./MeetingTranscriptButton";
+import { RichEditor, type RichEditorHandle } from "./RichEditor";
 import type { VoiceActivity } from "../../lib/voiceActivity";
+import "./richNote.css";
 
 type NoteDoc = Note["documents"][number];
-/** Imagem no editor: nova (arquivo colado) ou já guardada no GED (docId). */
-type EditorImage = { n: number; url: string | null; file?: File; docId?: string };
 
 const MARKER_SPLIT = /(\[imagem:[\w-]+\])/;
 const MARKER_ONE = /^\[imagem:([\w-]+)\]$/;
-const pendingMarker = (n: number) => `[imagem ${n}]`;
-const NOTE_IMAGE_MARKER = /\[imagem:([\w-]+)\]/g;
 
 /** Imagem guardada no GED, mostrada dentro da nota (sem registrar visualização a cada vez). */
 function NoteImage({ doc, onOpen }: { doc: NoteDoc; onOpen: () => void }) {
@@ -58,8 +60,54 @@ function NoteImage({ doc, onOpen }: { doc: NoteDoc; onOpen: () => void }) {
   );
 }
 
-/** Texto da nota com links clicáveis e as imagens no lugar dos marcadores. */
+/** Nota rica: HTML limpo; imagens do GED carregadas pelo data-doc-id; clicar na imagem abre o documento. */
+function RichNoteView({ body, docs, onOpenDoc }: { body: string; docs: NoteDoc[]; onOpenDoc: (id: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const html = sanitizeNoteHtml(richHtml(body));
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const urls: string[] = [];
+    let alive = true;
+    const byId = new Map(docs.map((d) => [d.id, d]));
+    for (const img of el.querySelectorAll<HTMLImageElement>("img[data-doc-id]")) {
+      const d = byId.get(img.dataset.docId!);
+      if (!d) {
+        img.replaceWith(Object.assign(document.createElement("span"), { className: "text-theme-xs text-gray-400", textContent: "[imagem excluída ou na lixeira]" }));
+        continue;
+      }
+      img.alt = d.name;
+      void fetchVersion(d.version_id, "inline")
+        .then((f) => {
+          const u = URL.createObjectURL(f.blob);
+          urls.push(u);
+          if (alive) img.src = u;
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      alive = false;
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [html, docs]);
+  return (
+    <div
+      ref={ref}
+      className="rich-note text-theme-sm text-gray-800 dark:text-white/90"
+      data-note-body
+      data-note-rich-view
+      onClick={(e) => {
+        const img = (e.target as HTMLElement).closest("img[data-doc-id]") as HTMLImageElement | null;
+        if (img?.dataset.docId) onOpenDoc(img.dataset.docId);
+      }}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
+/** Texto da nota: rica (HTML) ou simples (links clicáveis e imagens no lugar dos marcadores). */
 export function NoteBody({ note, onOpenDoc }: { note: Pick<Note, "body" | "documents">; onOpenDoc: (id: string) => void }) {
+  if (isRichNote(note.body)) return <RichNoteView body={note.body} docs={note.documents} onOpenDoc={onOpenDoc} />;
   const docs = new Map(note.documents.map((d) => [d.id, d]));
   return (
     <div className="whitespace-pre-wrap break-words text-theme-sm text-gray-800 dark:text-white/90" data-note-body>
@@ -85,10 +133,35 @@ export function NoteBody({ note, onOpenDoc }: { note: Pick<Note, "body" | "docum
   );
 }
 
+/** HTML da nota para o editor: imagens do GED com o arquivo carregado (o editor precisa do src). */
+async function editorHtml(initial: string, docs: NoteDoc[]): Promise<{ html: string; urls: string[] }> {
+  const html = initial ? (isRichNote(initial) ? sanitizeNoteHtml(richHtml(initial)) : plainToHtml(initial)) : "";
+  if (!html.includes("data-doc-id")) return { html, urls: [] };
+  const dom = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  const byId = new Map(docs.map((d) => [d.id, d]));
+  const urls: string[] = [];
+  for (const img of [...dom.querySelectorAll<HTMLImageElement>("img[data-doc-id]")]) {
+    const d = byId.get(img.getAttribute("data-doc-id")!);
+    if (!d) {
+      img.remove();
+      continue;
+    }
+    try {
+      const u = URL.createObjectURL((await fetchVersion(d.version_id, "inline")).blob);
+      urls.push(u);
+      img.setAttribute("src", u);
+      img.setAttribute("alt", d.name);
+    } catch {
+      img.remove();
+    }
+  }
+  return { html: dom.body.innerHTML, urls };
+}
+
 /**
- * Campo da nota (nova ou edição). Imagens coladas ou arrastadas viram o
- * marcador "[imagem N]" no texto; ao salvar, as novas vão para o GED e o
- * marcador vira "[imagem:<documento>]". Devolve o texto e as imagens usadas.
+ * Campo da nota (nova ou edição), com editor de texto rico. Ao salvar, as
+ * imagens novas vão para o GED e ficam no texto pelo documento (data-doc-id);
+ * devolve o HTML (com o prefixo de nota rica) e os documentos usados.
  */
 export function NoteEditor({
   entityType,
@@ -127,32 +200,12 @@ export function NoteEditor({
   onSave: (body: string, imageDocIds: string[]) => Promise<void>;
   onCancel?: () => void;
 }) {
-  const counter = useRef(0);
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  // Imagens que a nota já tinha aparecem como "[imagem N]", iguais às novas.
-  const [{ body: startBody, images: startImages }] = useState(() => {
-    const byId = new Map(docs.map((d) => [d.id, d]));
-    const images: EditorImage[] = [];
-    const body = initial.replace(NOTE_IMAGE_MARKER, (whole, id: string) => {
-      if (!byId.has(id)) return whole;
-      const n = ++counter.current;
-      images.push({ n, url: null, docId: id });
-      return pendingMarker(n);
-    });
-    return { body, images };
-  });
-  const [body, setBody] = useState(startBody);
+  const editor = useRef<RichEditorHandle>(null);
+  /** HTML inicial (com as imagens do GED já carregadas); null = carregando. */
+  const [start, setStart] = useState<string | null>(() => (!initial ? "" : !initial.includes("data-doc-id") && !/\[imagem:/.test(initial) ? (isRichNote(initial) ? sanitizeNoteHtml(richHtml(initial)) : plainToHtml(initial)) : null));
+  const [html, setHtml] = useState(start ?? "");
   /** Último áudio ditado (pode ir para os Documentos junto com a nota). */
   const [dictated, setDictated] = useState<{ audio: File; polished: boolean; raw: string; kept: boolean; activity: VoiceActivity | null } | null>(null);
-  /** Texto ditado entra onde está o cursor (ou no fim), separado por linha em branco. */
-  const insertDictation = (text: string) => {
-    const el = textRef.current;
-    const at = el && document.activeElement === el ? el.selectionStart : body.length;
-    const before = body.slice(0, at).replace(/\s+$/, "");
-    const after = body.slice(at).replace(/^\s+/, "");
-    setBody([before, text, after].filter(Boolean).join("\n\n"));
-  };
-  const [images, setImages] = useState<EditorImage[]>(startImages);
   /** Arquivos anexados (não imagem no texto): vão para o GED ao salvar. */
   const [attachments, setAttachments] = useState<File[]>([]);
   /** Último resumo de transcrição de reunião (a atividade da próxima reunião pode ser reaberta). */
@@ -160,26 +213,26 @@ export function NoteEditor({
   const fileRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Texto ou imagem ainda não salvos: avisa antes de fechar o cartão (a aba pode ser trocada sem perder).
-  const dirty = body !== startBody || images.length !== startImages.length || attachments.length > 0;
-  useDraft(draftLabel ?? (onCancel ? "Edição de nota" : "Nota nova"), dirty, "notas");
-
-  // Miniaturas das imagens que já estavam no GED.
+  const [editorKey, setEditorKey] = useState(0);
   useEffect(() => {
-    const urls: string[] = [];
-    for (const img of startImages) {
-      const d = docs.find((x) => x.id === img.docId);
-      if (!d) continue;
-      void fetchVersion(d.version_id, "inline")
-        .then((f) => {
-          const url = URL.createObjectURL(f.blob);
-          urls.push(url);
-          setImages((list) => list.map((x) => (x.n === img.n ? { ...x, url } : x)));
-        })
-        .catch(() => {});
-    }
+    if (start !== null) return;
+    let urls: string[] = [];
+    void editorHtml(initial, docs).then((r) => {
+      urls = r.urls;
+      setStart(r.html);
+      setHtml(r.html);
+    });
     return () => urls.forEach((u) => URL.revokeObjectURL(u));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const empty = (h: string) => !h.replace(/<p><\/p>/g, "").trim() || (!htmlTextLength(h) && !/<(img|iframe|table|hr)\b/.test(h));
+  // Texto ou imagem ainda não salvos: avisa antes de fechar o cartão (a aba pode ser trocada sem perder).
+  const dirty = start !== null && (normalize(html) !== normalize(start) || attachments.length > 0);
+  useDraft(draftLabel ?? (onCancel ? "Edição de nota" : "Nota nova"), dirty, "notas");
+
+  /** Texto (ditado, resumo) entra onde está o cursor (ou no fim). */
+  const insertText = (text: string) => editor.current?.insertHtml(plainToHtml(text));
+  const insertHtml = (h: string) => editor.current?.insertHtml(h);
 
   /** Anexa arquivos (fora do texto). Devolve false se não havia arquivo. */
   const addFiles = (files: File[]): boolean => {
@@ -193,67 +246,37 @@ export function NoteEditor({
     setAttachments((list) => [...list, ...files.filter((f) => !list.some((x) => x.name === f.name && x.size === f.size))]);
     return true;
   };
-  /** Colar/arrastar: imagens entram no texto; os demais arquivos viram anexo. */
-  const addDropped = (files: File[]): boolean => {
-    const imgs = addImages(files);
-    const others = addFiles(files.filter((f) => !f.type.startsWith("image/")));
-    return imgs || others;
-  };
-
-  /** Coloca as imagens no texto, onde está o cursor. Devolve false se não havia imagem. */
-  const addImages = (files: File[]): boolean => {
-    const picked = files.filter((f) => f.type.startsWith("image/"));
-    if (!picked.length) return false;
-    setError(null);
-    if (picked.some((f) => f.size > MAX_UPLOAD_BYTES)) {
-      setError("A imagem passa de 25 MB.");
-      return true;
-    }
-    const added = picked.map((file) => ({ n: ++counter.current, file, url: URL.createObjectURL(file) }));
-    const ta = textRef.current;
-    const start = ta?.selectionStart ?? body.length;
-    const end = ta?.selectionEnd ?? start;
-    const before = body.slice(0, start);
-    const rest = body.slice(end);
-    const insert = `${before && !before.endsWith("\n") ? "\n" : ""}${added.map((a) => pendingMarker(a.n)).join("\n")}${rest.startsWith("\n") ? "" : "\n"}`;
-    setBody(before + insert + rest);
-    setImages((p) => [...p, ...added]);
-    return true;
-  };
-
-  const remove = (img: EditorImage) => {
-    if (img.file && img.url) URL.revokeObjectURL(img.url);
-    setImages((list) => list.filter((x) => x.n !== img.n));
-    setBody((b) => b.replace(`${pendingMarker(img.n)}\n`, "").replace(pendingMarker(img.n), ""));
-  };
 
   const save = async (): Promise<boolean> => {
     setSaving(true);
     setError(null);
     try {
-      let text = body;
-      const ids: string[] = [];
-      const used = images.filter((p) => text.includes(pendingMarker(p.n)));
-      const fresh = used.filter((p) => p.file);
-      let typeId: string | null = null;
+      const current = editor.current?.getHtml() ?? html;
+      const pending = editor.current?.pendingImages() ?? new Map<string, File>();
+      const dom = new DOMParser().parseFromString(`<body>${current}</body>`, "text/html");
+      const fresh = [...dom.querySelectorAll<HTMLImageElement>("img")].filter((i) => !i.getAttribute("data-doc-id") && pending.has(i.getAttribute("src") ?? ""));
+      if (fresh.some((i) => (pending.get(i.getAttribute("src")!)?.size ?? 0) > MAX_UPLOAD_BYTES)) throw new Error("A imagem passa de 25 MB.");
       if (fresh.length) {
         const types = (await call("documentTypes.list", {})).filter((t) => t.active);
-        typeId = (types.find((t) => t.name === "Foto/imagem") ?? types[0])?.id ?? null;
+        const typeId = (types.find((t) => t.name === "Foto/imagem") ?? types[0])?.id;
         if (!typeId) throw new Error("Cadastre um tipo de documento em Configurações → Documentos (GED) para guardar as imagens.");
-      }
-      const stamp = formatDateTime(new Date().toISOString());
-      for (const p of used) {
-        let docId = p.docId;
-        if (!docId && p.file) {
-          const name = `${imageName} - ${stamp}${fresh.length > 1 ? ` (${fresh.indexOf(p) + 1})` : ""}`;
-          const ext = (p.file.type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg");
-          const file = new File([p.file], `${name.replace(/[\\/:*?"<>|]/g, "-")}.${ext}`, { type: p.file.type });
-          docId = (await createDocumentsFrom([{ file, name }], typeId!, { type: entityType, id: entityId })).ids[0];
+        const stamp = formatDateTime(new Date().toISOString());
+        for (const [n, img] of fresh.entries()) {
+          const f = pending.get(img.getAttribute("src")!)!;
+          const name = `${imageName} - ${stamp}${fresh.length > 1 ? ` (${n + 1})` : ""}`;
+          const ext = (f.type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg");
+          const file = new File([f], `${name.replace(/[\\/:*?"<>|]/g, "-")}.${ext}`, { type: f.type });
+          const docId = (await createDocumentsFrom([{ file, name }], typeId, { type: entityType, id: entityId })).ids[0];
+          if (docId) img.setAttribute("data-doc-id", docId);
         }
-        if (!docId) continue;
-        text = text.split(pendingMarker(p.n)).join(`[imagem:${docId}]`);
-        ids.push(docId);
       }
+      // Imagem do GED guarda só a referência; imagem sem documento (blob perdido) sai.
+      for (const img of [...dom.querySelectorAll<HTMLImageElement>("img")]) {
+        if (img.getAttribute("data-doc-id")) img.removeAttribute("src");
+        else if ((img.getAttribute("src") ?? "").startsWith("blob:")) img.remove();
+      }
+      let out = sanitizeNoteHtml(dom.body.innerHTML);
+      const ids = [...new Set([...out.matchAll(/data-doc-id="([\w-]+)"/g)].map((m) => m[1]!))];
       if (attachments.length) {
         const types = (await call("documentTypes.list", {})).filter((t) => t.active);
         const docType = (types.find((t) => t.name === "Outros") ?? types[0])?.id;
@@ -264,15 +287,15 @@ export function NoteEditor({
           { type: entityType, id: entityId },
         );
         ids.push(...made.ids);
-        if (!text.trim()) text = `${attachments.length > 1 ? "Arquivos anexados" : "Arquivo anexado"}: ${attachments.map((f) => f.name).join(", ")}`;
+        if (empty(out)) out = `<p>${attachments.length > 1 ? "Arquivos anexados" : "Arquivo anexado"}: ${attachments.map((f) => escapeHtml(f.name)).join(", ")}</p>`;
       }
-      await onSave(text, ids);
-      images.forEach((p) => p.file && p.url && URL.revokeObjectURL(p.url));
-      setImages([]);
+      await onSave(`${RICH_PREFIX}${out}`, ids);
       setAttachments([]);
       setMeeting(null);
       setDictated(null);
-      setBody("");
+      setStart("");
+      setHtml("");
+      setEditorKey((k) => k + 1);
       return true;
     } catch (e) {
       setError(errorText(e));
@@ -291,46 +314,22 @@ export function NoteEditor({
 
   return (
     <div data-note-editor>
-      <textarea
-        ref={textRef}
-        rows={3}
-        autoFocus={autoFocus}
-        className="w-full rounded-lg border border-warning-200 bg-warning-25 px-4 py-2.5 text-theme-sm text-gray-800 shadow-theme-xs outline-none placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
-        placeholder={placeholder ?? (allowFiles ? "Escreva uma nota… (cole ou arraste imagens e arquivos aqui)" : "Escreva uma nota… (cole ou arraste imagens aqui)")}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        onPaste={(e: ClipboardEvent<HTMLTextAreaElement>) => addDropped([...e.clipboardData.files]) && e.preventDefault()}
-        onDrop={(e: DragEvent<HTMLTextAreaElement>) => addDropped([...e.dataTransfer.files]) && e.preventDefault()}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && onCancel) {
-            e.stopPropagation();
-            onCancel();
-          }
-        }}
-        style={autoFocus ? { minHeight: 120 } : undefined}
-        aria-label={onCancel ? "Editar nota" : "Nova nota"}
-      />
-      {images.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2" data-note-pending>
-          {images.map((p) => (
-            <div key={p.n} className="relative">
-              {p.url ? (
-                <img src={p.url} alt={`imagem ${p.n}`} className="h-16 w-24 rounded-md border border-gray-200 object-cover dark:border-gray-700" />
-              ) : (
-                <span className="block h-16 w-24 animate-pulse rounded-md bg-gray-100 dark:bg-white/5" />
-              )}
-              <span className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-[10px] text-white">imagem {p.n}</span>
-              <button
-                type="button"
-                title={p.docId ? "Tirar da nota (o documento continua no GED)" : "Remover imagem"}
-                onClick={() => remove(p)}
-                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-gray-800 text-white"
-              >
-                <X size={11} />
-              </button>
-            </div>
-          ))}
-        </div>
+      {start === null ? (
+        <p className="flex items-center gap-2 rounded-lg border border-warning-200 bg-warning-25 px-4 py-3 text-theme-sm text-gray-500">
+          <Loader2 size={14} className="animate-spin" /> Carregando a nota…
+        </p>
+      ) : (
+        <RichEditor
+          key={editorKey}
+          ref={editor}
+          initialHtml={start}
+          onChange={setHtml}
+          autoFocus={autoFocus}
+          minHeight={autoFocus ? 120 : 72}
+          placeholder={placeholder ?? (allowFiles ? "Escreva uma nota… (cole ou arraste imagens e arquivos aqui)" : "Escreva uma nota… (cole ou arraste imagens aqui)")}
+          onOtherFiles={addFiles}
+          onEscape={onCancel}
+        />
       )}
       {attachments.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2" data-note-attachments>
@@ -349,7 +348,7 @@ export function NoteEditor({
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-theme-xs text-gray-500" data-note-dictated>
           <span>{dictated.polished ? "Texto do áudio transcrito e ajustado pela IA: revise antes de salvar." : "Transcrição do áudio (o ajuste pela IA não respondeu): revise antes de salvar."}</span>
           {dictated.polished && (
-            <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => setBody((b) => `${b.trim()}\n\nTranscrição original: ${dictated.raw}`.trim())}>
+            <button type="button" className="font-medium text-brand-600 hover:underline" onClick={() => insertText(`Transcrição original: ${dictated.raw}`)}>
               Incluir a transcrição original
             </button>
           )}
@@ -389,12 +388,12 @@ export function NoteEditor({
       )}
       {error && <p className="mt-2 rounded-lg bg-error-50 px-3 py-2 text-theme-sm text-error-700">{error}</p>}
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-3 text-theme-xs text-gray-400">
+        <span className="flex flex-wrap items-center gap-3 text-theme-xs text-gray-400">
           <AudioNoteButton
             onError={setError}
             detectActivity={!!onVoiceActivity}
             onText={(text, audio, info) => {
-              insertDictation(text);
+              insertText(text);
               setDictated({ audio, polished: info.polished, raw: info.raw, kept: false, activity: info.activity });
               if (info.activity) onVoiceActivity?.(info.activity);
             }}
@@ -403,8 +402,8 @@ export function NoteEditor({
             <MeetingTranscriptButton
               cardId={entityType === "deal" ? entityId : null}
               onError={setError}
-              onDone={({ text, file, activity, truncated }) => {
-                insertDictation(text);
+              onDone={({ html: summary, file, activity, truncated }) => {
+                insertHtml(summary);
                 if (allowFiles) setAttachments((l) => (l.some((x) => x.name === file.name && x.size === file.size) ? l : [...l, file]));
                 setMeeting({ fileName: file.name, truncated, activity });
                 if (activity) onVoiceActivity?.(activity);
@@ -430,16 +429,16 @@ export function NoteEditor({
             </>
           )}
           <span className="flex items-center gap-1">
-            <ImagePlus size={13} /> {allowFiles ? "Imagens coladas e arquivos vão para os Documentos (GED)." : "Imagens coladas vão para o GED e aparecem na nota."}
+            <ImagePlus size={13} /> {allowFiles ? "Imagens e arquivos vão para os Documentos (GED)." : "Imagens vão para o GED e aparecem na nota."}
           </span>
         </span>
-        <span className="flex gap-2">
+        <span className="flex shrink-0 gap-2 whitespace-nowrap">
           {onCancel && (
             <TaButton size="sm" onClick={onCancel}>
               Cancelar
             </TaButton>
           )}
-          <TaButton size={onCancel ? "sm" : undefined} variant="primary" disabled={(!body.trim() && !attachments.length) || saving} onClick={() => void save()}>
+          <TaButton size={onCancel ? "sm" : undefined} variant="primary" disabled={(empty(html) && !attachments.length) || saving || start === null} onClick={() => void save()} data-note-save>
             {saving ? "Salvando…" : saveLabel}
           </TaButton>
         </span>
@@ -448,13 +447,21 @@ export function NoteEditor({
   );
 }
 
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Comparação do HTML para saber se mudou (o editor normaliza espaços e parágrafos vazios). */
+const normalize = (h: string) => h.replace(/\s+/g, " ").replace(/<p><\/p>/g, "").replace(/ src="blob:[^"]*"/g, "").trim();
+const htmlTextLength = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim().length;
+
 export function NotesPanel({
   entityType,
   entityId,
   onChanged,
   highlightId,
   onVoiceActivity,
+  title,
 }: {
+  /** Nome do registro (vai no cabeçalho do PDF da nota). */
+  title?: string;
   /** Pedido de atividade dito no áudio da nota. */
   onVoiceActivity?: (activity: VoiceActivity) => void;
   entityType: NoteEntity;
@@ -470,6 +477,7 @@ export function NotesPanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [newKey, setNewKey] = useState(0);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
   const load = useCallback(() => call("notes.list", { entityType, entityId }).then(setNotes), [entityId]);
   useEffect(() => {
     void load();
@@ -500,7 +508,7 @@ export function NotesPanel({
       />
       <ul ref={listRef} className="mt-3 space-y-2">
         {notes.map((n) => {
-          const inline = new Set([...n.body.matchAll(NOTE_IMAGE_MARKER)].map((m) => m[1]));
+          const inline = new Set(noteInlineDocIds(n.body));
           const files = n.documents.filter((d) => !inline.has(d.id));
           return (
             <li
@@ -563,12 +571,40 @@ export function NotesPanel({
                     aria-label="Copiar nota"
                     data-note-copy
                     onClick={async () => {
-                      await navigator.clipboard.writeText(n.body);
+                      // Texto rico: copia com a formatação (HTML) e também como texto.
+                      const text = noteBodyText(n.body);
+                      if (isRichNote(n.body) && typeof ClipboardItem !== "undefined")
+                        await navigator.clipboard.write([
+                          new ClipboardItem({ "text/html": new Blob([sanitizeNoteHtml(richHtml(n.body))], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) }),
+                        ]);
+                      else await navigator.clipboard.writeText(text);
                       setCopiedId(n.id);
                       setTimeout(() => setCopiedId((c) => (c === n.id ? null : c)), 1500);
                     }}
                   >
                     {copiedId === n.id ? <Check size={14} /> : <Copy size={14} />}
+                  </button>
+                  <button
+                    type="button"
+                    className={cn("hover:text-brand-600", exporting === n.id && "text-brand-600")}
+                    title="Exportar a nota em PDF"
+                    aria-label="Exportar nota em PDF"
+                    data-note-pdf
+                    disabled={exporting === n.id}
+                    onClick={async () => {
+                      setExporting(n.id);
+                      try {
+                        const { exportNotePdf } = await import("../../lib/notePdf");
+                        const author = n.created_by ? ((await call("users.list", { includeInactive: true }).catch(() => [])).find((u) => u.id === n.created_by)?.name ?? null) : null;
+                        await exportNotePdf(n, { title: title ?? null, author });
+                      } catch (e) {
+                        alert(`Não foi possível gerar o PDF: ${errorText(e)}`);
+                      } finally {
+                        setExporting(null);
+                      }
+                    }}
+                  >
+                    {exporting === n.id ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />}
                   </button>
                   <button type="button" className="hover:text-brand-600" title="Editar" aria-label="Editar nota" onClick={() => setEditingId(n.id)}>
                     <Pencil size={14} />

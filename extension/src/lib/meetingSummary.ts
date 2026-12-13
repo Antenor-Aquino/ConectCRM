@@ -33,10 +33,13 @@ export function summaryPrompt(transcript: string, ctx: { cardTitle?: string | nu
     `Arquivo: ${ctx.fileName}. Hoje é ${WEEKDAYS[now.getDay()]}, ${iso(now)}.`,
     "Faça um RESUMO EXECUTIVO em português do Brasil, objetivo, só com o que está na transcrição (não invente; nomes, valores, datas e prazos exatos).",
     "Responda SÓ com um JSON, sem texto em volta:",
-    '{"titulo": string, "participantes": string[], "resumo": string, "pontosRelevantes": string[], "pontosAtencao": string[], "demandas": string[], ' +
+    '{"titulo": string, "participantes": string[], "resumo": string, "clima": "positivo"|"neutro"|"tenso"|"negativo", "climaMotivo": string, "decisoes": string[], ' +
+      '"pontosRelevantes": string[], "pontosAtencao": string[], "demandas": string[], ' +
       '"proximosPassos": [{"acao": string, "responsavel": string|null, "prazo": string|null}], "devolutivas": string[], "reclamacoes": string[], "sugestoes": string[], ' +
       '"proximaReuniao": {"data": "AAAA-MM-DD", "hora": "HH:MM"|null, "duracaoMin": number|null, "assunto": string, "tipo": string|null} | null}',
-    "- titulo: assunto da reunião em poucas palavras; resumo: 3 a 6 frases.",
+    "- titulo: assunto da reunião em poucas palavras; resumo: 3 a 6 frases, tom executivo.",
+    "- Em cada item das listas, comece com um rótulo curto seguido de dois-pontos (ex.: \"Migração financeira: validar as planilhas com o Camilo\"); o rótulo vai em negrito na nota.",
+    "- clima: o tom geral do cliente na reunião; climaMotivo: uma frase explicando. decisoes: o que ficou decidido.",
     "- pontosAtencao: riscos, objeções, prazos apertados, insatisfação; demandas: o que o cliente pediu; devolutivas: o que ficamos de responder/enviar ao cliente.",
     "- Listas vazias quando não houver.",
     `- proximaReuniao: só se ficou COMBINADA uma nova reunião/conversa com data (converta "terça que vem", "dia 15" etc. a partir de hoje; data sem ano = próxima ocorrência). Sem data combinada: null. tipo: um destes, se fizer sentido: ${ctx.typeNames.join(", ")}.`,
@@ -50,10 +53,15 @@ export function summaryPrompt(transcript: string, ctx: { cardTitle?: string | nu
     .join("\n");
 }
 
+export type MeetingClimate = "positivo" | "neutro" | "tenso" | "negativo";
+
 export interface MeetingSummary {
   titulo: string;
   participantes: string[];
   resumo: string;
+  clima: MeetingClimate | null;
+  climaMotivo: string;
+  decisoes: string[];
   pontosRelevantes: string[];
   pontosAtencao: string[];
   demandas: string[];
@@ -87,6 +95,9 @@ export function parseSummary(answer: string): MeetingSummary {
     titulo: str(j.titulo) || "Reunião",
     participantes: strs(j.participantes),
     resumo: str(j.resumo),
+    clima: (["positivo", "neutro", "tenso", "negativo"] as const).find((c) => c === str(j.clima).toLowerCase()) ?? null,
+    climaMotivo: str(j.climaMotivo),
+    decisoes: strs(j.decisoes),
     pontosRelevantes: strs(j.pontosRelevantes),
     pontosAtencao: strs(j.pontosAtencao),
     demandas: strs(j.demandas),
@@ -181,4 +192,151 @@ export async function summarizeMeeting(
   now = new Date(),
 ): Promise<MeetingSummary> {
   return parseSummary(await generate(ai, summaryPrompt(transcript, ctx, now), [], 4000));
+}
+
+// ---------- Nota rica (HTML) com gráfico e fluxo ----------
+
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** "Rótulo: detalhe" → <strong>Rótulo:</strong> detalhe. */
+const labeled = (t: string) => {
+  const m = t.match(/^([^:]{2,60}):\s+(.+)$/s);
+  return m ? `<strong>${esc(m[1]!)}:</strong> ${esc(m[2]!)}` : esc(t);
+};
+const svgImg = (svg: string, alt: string) => {
+  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(svg)));
+  return `<img src="data:image/svg+xml;base64,${b64}" alt="${esc(alt)}">`;
+};
+const wrapWords = (t: string, max: number, lines: number): string[] => {
+  const out: string[] = [];
+  let cur = "";
+  for (const w of t.split(/\s+/)) {
+    if ((cur + " " + w).trim().length > max) {
+      out.push(cur.trim());
+      cur = w;
+      if (out.length === lines) break;
+    } else cur = `${cur} ${w}`;
+  }
+  if (out.length < lines && cur.trim()) out.push(cur.trim());
+  if (out.length === lines && t.length > out.join(" ").length) out[lines - 1] = `${out[lines - 1]!.replace(/.{0,1}$/, "")}…`;
+  return out;
+};
+const FONT = "font-family:Inter,Segoe UI,Arial,sans-serif";
+const CLIMA: Record<MeetingClimate, { label: string; color: string; pos: number }> = {
+  negativo: { label: "Negativo", color: "#f04438", pos: 0.125 },
+  tenso: { label: "Tenso", color: "#f79009", pos: 0.375 },
+  neutro: { label: "Neutro", color: "#667085", pos: 0.625 },
+  positivo: { label: "Positivo", color: "#12b76a", pos: 0.875 },
+};
+
+/** Gráfico de barras: quantos itens em cada parte do resumo, e o clima da reunião. */
+export function panoramaSvg(s: MeetingSummary): string | null {
+  const rows = [
+    ["Decisões", s.decisoes.length, "#465fff"],
+    ["Pontos relevantes", s.pontosRelevantes.length, "#2e90fa"],
+    ["Pontos de atenção", s.pontosAtencao.length, "#f79009"],
+    ["Demandas", s.demandas.length, "#7a5af8"],
+    ["Próximos passos", s.proximosPassos.length, "#12b76a"],
+    ["Devolutivas", s.devolutivas.length, "#06aed4"],
+    ["Reclamações", s.reclamacoes.length, "#f04438"],
+    ["Sugestões", s.sugestoes.length, "#ee46bc"],
+  ].filter((r) => (r[1] as number) > 0) as [string, number, string][];
+  if (rows.length < 2 && !s.clima) return null;
+  const W = 640;
+  const top = 44;
+  const rowH = 26;
+  const climaH = s.clima ? 70 : 0;
+  const H = top + rows.length * rowH + climaH + 12;
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  const barX = 170;
+  const barW = W - barX - 60;
+  const bars = rows
+    .map(([label, n, color], i) => {
+      const y = top + i * rowH;
+      const w = Math.max(6, (n / max) * barW);
+      return `<text x="${barX - 10}" y="${y + 15}" text-anchor="end" font-size="12" fill="#344054">${esc(label)}</text><rect x="${barX}" y="${y + 3}" width="${w}" height="16" rx="4" fill="${color}"/><text x="${barX + w + 8}" y="${y + 15}" font-size="12" font-weight="700" fill="#101828">${n}</text>`;
+    })
+    .join("");
+  let clima = "";
+  if (s.clima) {
+    const y = top + rows.length * rowH + 22;
+    const c = CLIMA[s.clima];
+    const segs = (Object.keys(CLIMA) as MeetingClimate[])
+      .map((k, i) => `<rect x="${barX + (i * barW) / 4}" y="${y}" width="${barW / 4 - 2}" height="12" rx="3" fill="${CLIMA[k].color}" opacity="${k === s.clima ? 1 : 0.25}"/>`)
+      .join("");
+    clima = `<text x="${barX - 10}" y="${y + 11}" text-anchor="end" font-size="12" fill="#344054">Clima da reunião</text>${segs}<circle cx="${barX + c.pos * barW}" cy="${y + 6}" r="8" fill="#fff" stroke="${c.color}" stroke-width="3"/><text x="${barX + c.pos * barW}" y="${y + 32}" text-anchor="middle" font-size="12" font-weight="700" fill="${c.color}">${c.label}</text>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="${FONT}"><rect width="${W}" height="${H}" rx="10" fill="#f9fafb"/><text x="16" y="26" font-size="14" font-weight="700" fill="#101828">Panorama da reunião</text>${bars}${clima}</svg>`;
+}
+
+/** Fluxo dos próximos passos: caixas numeradas ligadas por setas, com responsável e prazo. */
+export function stepsFlowSvg(s: MeetingSummary): string | null {
+  const steps = s.proximosPassos.slice(0, 8);
+  if (steps.length < 2) return null;
+  const perRow = 4;
+  const boxW = 140;
+  const boxH = 102;
+  const gap = 28;
+  const W = perRow * boxW + (perRow - 1) * gap + 32;
+  const rows = Math.ceil(steps.length / perRow);
+  const H = 40 + rows * (boxH + 34);
+  const parts: string[] = [`<rect width="${W}" height="${H}" rx="10" fill="#f9fafb"/><text x="16" y="26" font-size="14" font-weight="700" fill="#101828">Fluxo dos próximos passos</text>`];
+  steps.forEach((p, i) => {
+    const row = Math.floor(i / perRow);
+    const col = row % 2 === 0 ? i % perRow : perRow - 1 - (i % perRow); // em "S": a 2ª linha volta
+    const x = 16 + col * (boxW + gap);
+    const y = 40 + row * (boxH + 34);
+    const lines = wrapWords(p.acao.replace(/^[^:]{2,60}:\s+/, ""), 22, 3);
+    const meta = [p.responsavel, p.prazo].filter(Boolean).join(" · ");
+    parts.push(
+      `<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="10" fill="#fff" stroke="#465fff" stroke-width="1.5"/>` +
+        `<circle cx="${x + 16}" cy="${y + 16}" r="10" fill="#465fff"/><text x="${x + 16}" y="${y + 20}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${i + 1}</text>` +
+        lines.map((l, k) => `<text x="${x + 10}" y="${y + 42 + k * 14}" font-size="11" fill="#101828">${esc(l)}</text>`).join("") +
+        (meta ? `<text x="${x + 10}" y="${y + boxH - 8}" font-size="10" fill="#667085">${esc(wrapWords(meta, 24, 1)[0] ?? "")}</text>` : ""),
+    );
+    const next = i + 1 < steps.length ? i + 1 : null;
+    if (next !== null) {
+      const nrow = Math.floor(next / perRow);
+      if (nrow === row) {
+        const dir = row % 2 === 0 ? 1 : -1;
+        const ax = dir === 1 ? x + boxW + 4 : x - 4;
+        const bx = dir === 1 ? x + boxW + gap - 4 : x - gap + 4;
+        parts.push(`<line x1="${ax}" y1="${y + boxH / 2}" x2="${bx}" y2="${y + boxH / 2}" stroke="#98a2b3" stroke-width="2"/><polygon points="${bx},${y + boxH / 2} ${bx - 7 * dir},${y + boxH / 2 - 5} ${bx - 7 * dir},${y + boxH / 2 + 5}" fill="#98a2b3"/>`);
+      } else {
+        const cx = x + boxW / 2;
+        parts.push(`<line x1="${cx}" y1="${y + boxH + 4}" x2="${cx}" y2="${y + boxH + 28}" stroke="#98a2b3" stroke-width="2"/><polygon points="${cx},${y + boxH + 30} ${cx - 5},${y + boxH + 22} ${cx + 5},${y + boxH + 22}" fill="#98a2b3"/>`);
+      }
+    }
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="${FONT}">${parts.join("")}</svg>`;
+}
+
+/** Resumo → HTML da nota rica: títulos, destaques, tabela, gráfico e fluxo. */
+export function summaryHtml(s: MeetingSummary, fileName: string): string {
+  const list = (items: string[], mark = false) => `<ul>${items.map((i) => `<li><p>${mark ? `<mark>${labeled(i)}</mark>` : labeled(i)}</p></li>`).join("")}</ul>`;
+  const sec = (title: string, items: string[], mark = false) => (items.length ? `<h3>${title}</h3>${list(items, mark)}` : "");
+  const out: string[] = [`<h2>Resumo executivo — ${esc(s.titulo)}</h2>`];
+  const meta = [s.participantes.length ? `<strong>Participantes:</strong> ${esc(s.participantes.join(", "))}` : "", `<strong>Transcrição:</strong> ${esc(fileName)}`].filter(Boolean);
+  out.push(`<p>${meta.join(" · ")}</p>`);
+  if (s.resumo) out.push(`<blockquote><p>${esc(s.resumo)}</p></blockquote>`);
+  if (s.clima) out.push(`<p><strong>Clima da reunião:</strong> ${CLIMA[s.clima].label}${s.climaMotivo ? ` — ${esc(s.climaMotivo)}` : ""}</p>`);
+  const pano = panoramaSvg(s);
+  if (pano) out.push(svgImg(pano, "Panorama da reunião"));
+  out.push(sec("Decisões", s.decisoes), sec("Pontos relevantes", s.pontosRelevantes), sec("Pontos de atenção", s.pontosAtencao, true), sec("Demandas levantadas", s.demandas));
+  if (s.proximosPassos.length) {
+    out.push(
+      `<h3>Próximos passos</h3><table><tbody><tr><th><p>#</p></th><th><p>Ação</p></th><th><p>Responsável</p></th><th><p>Prazo</p></th></tr>${s.proximosPassos
+        .map((p, i) => `<tr><td><p>${i + 1}</p></td><td><p>${labeled(p.acao)}</p></td><td><p>${esc(p.responsavel ?? "—")}</p></td><td><p>${esc(p.prazo ?? "—")}</p></td></tr>`)
+        .join("")}</tbody></table>`,
+    );
+    const flow = stepsFlowSvg(s);
+    if (flow) out.push(svgImg(flow, "Fluxo dos próximos passos"));
+  }
+  out.push(sec("Devolutivas (ficamos de responder ou enviar)", s.devolutivas), sec("Reclamações", s.reclamacoes, true), sec("Sugestões", s.sugestoes));
+  const pr = s.proximaReuniao;
+  out.push(
+    pr
+      ? `<p><mark><strong>Próxima reunião:</strong> ${pr.data.split("-").reverse().join("/")}${pr.hora ? ` às ${esc(pr.hora)}` : ""} — ${esc(pr.assunto)}</mark></p>`
+      : "<p><strong>Próxima reunião:</strong> não ficou data combinada.</p>",
+  );
+  return out.filter(Boolean).join("");
 }

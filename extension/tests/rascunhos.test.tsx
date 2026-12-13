@@ -18,6 +18,9 @@ vi.mock("../src/rpc/client", () => ({
 }));
 
 import { NotesPanel } from "../src/dashboard/ui/NotesPanel";
+
+// Botões de áudio e de transcrição leem a configuração da IA no chrome.storage.
+(globalThis as unknown as { chrome?: unknown }).chrome ??= { storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {}, removeListener() {} } } };
 import { DraftScope, useLeaveGuard } from "../src/dashboard/ui/unsaved";
 
 function Card({ onClose }: { onClose: () => void }) {
@@ -37,7 +40,7 @@ function Card({ onClose }: { onClose: () => void }) {
   );
 }
 
-const textarea = () => screen.getByLabelText("Nova nota") as HTMLTextAreaElement;
+import { richText, typeRich } from "./fixtures/richEditor";
 
 beforeEach(() => {
   resetDrafts();
@@ -59,18 +62,18 @@ describe("registro de rascunhos", () => {
 describe("nota no cartão", () => {
   it("o texto continua ao trocar de aba e voltar", async () => {
     render(<Card onClose={() => {}} />);
-    fireEvent.change(textarea(), { target: { value: "Ligar para o diretor amanhã" } });
+    typeRich("Ligar para o diretor amanhã");
     fireEvent.click(screen.getByText("aba-docs"));
     expect(screen.getByText("Documentos do cartão")).toBeTruthy();
     fireEvent.click(screen.getByText("aba-notas"));
-    expect(textarea().value).toBe("Ligar para o diretor amanhã");
+    expect(richText()).toBe("Ligar para o diretor amanhã");
     expect(listDrafts("c1").map((d) => d.label)).toEqual(["Nota nova"]);
   });
 
   it("fechar o cartão com nota digitada pergunta e não fecha; continuar editando mantém o texto", async () => {
     const onClose = vi.fn();
     render(<Card onClose={onClose} />);
-    fireEvent.change(textarea(), { target: { value: "rascunho" } });
+    typeRich("rascunho");
     fireEvent.click(screen.getByText("fechar-card"));
     expect(await screen.findByText("Existem itens não salvos")).toBeTruthy();
     expect(screen.getByText("Nota nova")).toBeTruthy();
@@ -78,14 +81,14 @@ describe("nota no cartão", () => {
 
     fireEvent.click(screen.getByText("Continuar editando"));
     expect(screen.queryByText("Existem itens não salvos")).toBeNull();
-    expect(textarea().value).toBe("rascunho");
+    expect(richText()).toBe("rascunho");
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it("descartar e sair fecha o cartão", async () => {
     const onClose = vi.fn();
     render(<Card onClose={onClose} />);
-    fireEvent.change(textarea(), { target: { value: "rascunho" } });
+    typeRich("rascunho");
     fireEvent.click(screen.getByText("fechar-card"));
     fireEvent.click(await screen.findByText("Descartar e sair"));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -102,20 +105,20 @@ describe("nota no cartão", () => {
   it("depois de salvar a nota não há mais rascunho e o cartão fecha direto", async () => {
     const onClose = vi.fn();
     render(<Card onClose={onClose} />);
-    fireEvent.change(textarea(), { target: { value: "Nota salva" } });
+    typeRich("Nota salva");
     fireEvent.click(screen.getByText("Salvar nota"));
     await waitFor(() => expect(calls.some((c) => c.method === "notes.add")).toBe(true));
     await waitFor(() => expect(listDrafts("c1")).toEqual([]));
-    expect(textarea().value).toBe("");
+    expect(richText()).toBe("");
     fireEvent.click(screen.getByText("fechar-card"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("apagar o texto digitado também tira o rascunho", () => {
     render(<Card onClose={() => {}} />);
-    fireEvent.change(textarea(), { target: { value: "x" } });
+    typeRich("x");
     expect(listDrafts("c1")).toHaveLength(1);
-    fireEvent.change(textarea(), { target: { value: "" } });
+    typeRich("");
     expect(listDrafts("c1")).toHaveLength(0);
   });
 });

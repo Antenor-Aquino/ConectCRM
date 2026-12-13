@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 import { aiConfigured, loadAiSettings, type AiSettings } from "../../lib/ai";
 import { errorText } from "../../lib/errors";
-import { nextMeetingActivity, readTranscript, summarizeMeeting, summaryNote, TRANSCRIPT_ACCEPT } from "../../lib/meetingSummary";
+import { nextMeetingActivity, readTranscript, summarizeMeeting, summaryHtml, summaryNote, TRANSCRIPT_ACCEPT } from "../../lib/meetingSummary";
 import type { VoiceActivity } from "../../lib/voiceActivity";
 import { call } from "../../rpc/client";
 
@@ -16,7 +16,7 @@ export function MeetingTranscriptButton({
 }: {
   /** Cartão da nota (ajuda a IA com o contexto). */
   cardId?: string | null;
-  onDone: (r: { text: string; file: File; activity: VoiceActivity | null; truncated: boolean }) => void;
+  onDone: (r: { text: string; html: string; file: File; activity: VoiceActivity | null; truncated: boolean }) => void;
   onError: (message: string | null) => void;
 }) {
   const [ai, setAi] = useState<AiSettings | null>(null);
@@ -38,7 +38,7 @@ export function MeetingTranscriptButton({
         cardId ? call("cards.get", { id: cardId }).catch(() => null) : Promise.resolve(null),
       ]);
       const s = await summarizeMeeting(ai!, text, { cardTitle: card?.title, typeNames: types.map((t) => t.name), fileName: file.name });
-      onDone({ text: summaryNote(s, file.name), file, activity: nextMeetingActivity(s, types), truncated });
+      onDone({ text: summaryNote(s, file.name), html: summaryHtml(s, file.name), file, activity: nextMeetingActivity(s, types), truncated });
     } catch (e) {
       onError(errorText(e));
     } finally {

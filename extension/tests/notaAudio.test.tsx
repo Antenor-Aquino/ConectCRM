@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanPolished, dictateNote, polishPrompt } from "../src/lib/noteDictation";
+import { richText } from "./fixtures/richEditor";
 
 const ai = vi.hoisted(() => ({
   settings: { provider: "gemini", keys: { gemini: "k" }, models: {} } as Record<string, unknown>,
@@ -80,7 +81,7 @@ describe("botão Gravar áudio na nota", () => {
     const stop = await waitFor(() => document.querySelector("[data-note-audio-stop]") as HTMLButtonElement);
     expect(stop.textContent).toContain("Gravando 0:00");
     await act(async () => fireEvent.click(stop));
-    await waitFor(() => expect((document.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Ligação de hoje.\n\nFalei com a Rozi: ela pediu a proposta até sexta (R$ 495,00)."));
+    await waitFor(() => expect(richText()).toBe("Ligação de hoje.\n\nFalei com a Rozi: ela pediu a proposta até sexta (R$ 495,00)."));
     expect(stopTrack).toHaveBeenCalled();
     expect(document.querySelector("[data-note-dictated]")!.textContent).toContain("ajustado pela IA");
     fireEvent.click(document.querySelector("[data-note-keep-audio]")!);

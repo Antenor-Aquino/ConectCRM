@@ -1,4 +1,5 @@
 // Notas de contato, organização, cartão ou tarefa.
+import { isRichNote, noteBodyText } from "../lib/richNote";
 import { requireText, ValidationError } from "../lib/validate";
 import { getRow, insertRow, softDelete, updateRow, type DbContext } from "./repo";
 import { moveToTrash, type TrashNotice } from "./trash";
@@ -30,7 +31,8 @@ export const NOTE_IMAGE_RE = /\[imagem:([\w-]+)\]/g;
 
 /** Texto da nota sem os marcadores de imagem (histórico, busca, copiloto). */
 export function noteText(body: string): string {
-  return body.replace(NOTE_IMAGE_RE, "[imagem]");
+  // Nota rica (HTML): vira texto; simples: os marcadores de imagem viram "[imagem]".
+  return isRichNote(body) ? noteBodyText(body) : body.replace(NOTE_IMAGE_RE, "[imagem]");
 }
 
 export function addNote(db: DatabaseSync, ctx: DbContext, entityType: NoteEntity, entityId: string, body: string, documentIds: string[] = []): string {
