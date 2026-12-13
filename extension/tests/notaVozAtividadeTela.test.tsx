@@ -80,7 +80,7 @@ describe("atividade pedida por voz", () => {
     );
     await settle();
     expect((screen.getByPlaceholderText("Nome da atividade") as HTMLInputElement).value).toBe("Solicitar à Rose a emissão do contrato");
-    expect(document.querySelector("[data-voice-activity]")?.textContent).toContain("Preenchida pelo áudio da nota");
+    expect(document.querySelector("[data-voice-activity]")?.textContent).toContain("Preenchida a partir da nota");
     const contactSwitch = document.querySelector("[data-contact-toggle] [role=switch]")!;
     expect(contactSwitch.getAttribute("aria-checked")).toBe("true");
     expect(document.querySelector("[data-contact-card]")).toBeTruthy();

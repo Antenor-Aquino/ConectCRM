@@ -648,7 +648,7 @@ export function TaskModal({
       >
       {voice && !request.id && (
         <p className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-theme-xs text-brand-700 dark:bg-brand-500/10 dark:text-brand-300" data-voice-activity>
-          Preenchida pelo áudio da nota: confira o tipo, a data e a hora antes de salvar.
+          Preenchida a partir da nota (áudio ou transcrição de reunião): confira o tipo, a data e a hora antes de salvar.
           {!voice.timeGiven && " A hora não foi dita no áudio: ficou 09:00."}
           {voice.whatsapp && contactCtx && !withPhone.length && " Foi pedido lembrete pelo WhatsApp, mas o contato do cartão não tem celular cadastrado."}
         </p>
