@@ -15,6 +15,7 @@ import { currentEnv } from "./documentFiles";
 import { errorText } from "./errors";
 import { dirFor, readContent, sha256Hex, writeToFolder } from "./fileStore";
 import { addNotification } from "./notifications";
+import { backupProgress } from "./backupProgress";
 
 export type DocBackupFrequency = "open" | BackupFrequency | "manual";
 
@@ -372,11 +373,14 @@ export async function checkDocBackup(): Promise<DocBackupCheck> {
   if (!handle) return { status: "skipped" };
   if ((await handle.queryPermission({ mode: "readwrite" }).catch(() => "denied")) !== "granted") return { status: "needs-permission", handle, settings: s };
   try {
-    return { status: "done", result: await runAndRecordDocBackup(handle, s, { quiet: true }) };
+    // Não trava a tela: só o aviso pequeno no canto com o andamento.
+    return { status: "done", result: await runAndRecordDocBackup(handle, s, { quiet: true, onProgress: (p) => backupProgress.docs(p.done, p.total) }) };
   } catch (err) {
     const message = errorText(err);
     await addNotification({ kind: "error", title: "Backup dos documentos falhou", message });
     return { status: "error", message };
+  } finally {
+    backupProgress.docsEnd();
   }
 }
 
