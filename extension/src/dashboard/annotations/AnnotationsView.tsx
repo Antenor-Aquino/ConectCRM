@@ -3,7 +3,7 @@
 // "Criar uma nota…", Fixadas e Outras em mosaico (ou lista), com arrastar e
 // soltar para mudar a ordem. Clicar numa anotação abre a edição.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, ArchiveRestore, Bell, Briefcase, Building2, CheckSquare, Copy, ImagePlus, LayoutGrid, Lightbulb, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Rows3, Search, Tag, Trash2, User, X } from "lucide-react";
+import { Archive, ArchiveRestore, Bell, Briefcase, Building2, Check, CheckSquare, Copy, ImagePlus, LayoutGrid, Lightbulb, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Rows3, Search, Tag, Trash2, User, X } from "lucide-react";
 import { TaButton, TaModal, TaSelect, cn } from "@tailadmin";
 import { call } from "../../rpc/client";
 import type { Annotation, AnnotationColor, AnnotationLabel } from "../../db/annotations";
@@ -18,7 +18,7 @@ import { useDocumentNav } from "../documents/docUi";
 import { TaskModal } from "../tasks/TaskModal";
 import type { Pipeline, Stage } from "../../db/pipelines";
 import { reminderText, type DraftLinks, type LinkType } from "./annotationUi";
-import { AnnotationImageView, colorStyle, ColorPalette, LabelPicker, NOTE_BG } from "./annotationUi";
+import { AnnotationImageView, colorStyle, ColorPalette, LabelColorPalette, labelHex, LabelPicker, NOTE_BG } from "./annotationUi";
 
 type View = { kind: "notes" } | { kind: "archive" } | { kind: "label"; id: string };
 const LAYOUT_KEY = "conectcrm-annotations-layout";
@@ -230,7 +230,15 @@ export function AnnotationsView({
       <aside className="w-60 shrink-0 self-start rounded-2xl border border-gray-200 bg-white py-2 shadow-theme-xs dark:border-gray-800 dark:bg-gray-900">
         <SideItem active={view.kind === "notes"} icon={<Lightbulb size={18} />} label="Notas" onClick={() => setView({ kind: "notes" })} />
         {labels.map((l) => (
-          <SideItem key={l.id} active={view.kind === "label" && view.id === l.id} icon={<Tag size={18} />} label={l.name} count={l.count} onClick={() => setView({ kind: "label", id: l.id })} />
+          <SideItem
+            key={l.id}
+            active={view.kind === "label" && view.id === l.id}
+            icon={<Tag size={18} fill={labelHex(l.color) ? `${labelHex(l.color)}33` : "none"} />}
+            color={labelHex(l.color)}
+            label={l.name}
+            count={l.count}
+            onClick={() => setView({ kind: "label", id: l.id })}
+          />
         ))}
         <SideItem active={false} icon={<Pencil size={18} />} label="Editar marcadores" onClick={() => setEditLabels(true)} />
         <SideItem active={view.kind === "archive"} icon={<Archive size={18} />} label="Arquivo" onClick={() => setView({ kind: "archive" })} />
@@ -362,7 +370,7 @@ export function AnnotationsView({
   );
 }
 
-function SideItem({ active, icon, label, count, onClick }: { active: boolean; icon: React.ReactNode; label: string; count?: number; onClick: () => void }) {
+function SideItem({ active, icon, label, count, onClick, color }: { active: boolean; icon: React.ReactNode; label: string; count?: number; onClick: () => void; color?: string }) {
   return (
     <button
       type="button"
@@ -373,8 +381,12 @@ function SideItem({ active, icon, label, count, onClick }: { active: boolean; ic
         active ? "bg-yellow-100 font-semibold text-gray-900 dark:bg-yellow-500/20 dark:text-white" : "text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5",
       )}
     >
-      <span className="shrink-0 text-gray-600 dark:text-gray-400">{icon}</span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="shrink-0 text-gray-600 dark:text-gray-400" style={color ? { color } : undefined} data-annotation-side-color={color}>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 truncate" style={color ? { color } : undefined}>
+        {label}
+      </span>
       {!!count && <span className="text-[11px] text-gray-400">{count}</span>}
     </button>
   );
@@ -615,7 +627,12 @@ function AnnotationCard({
         {a.labels.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {a.labels.map((l) => (
-              <span key={l.id} className="rounded-full bg-black/5 px-2.5 py-0.5 text-[11px] text-gray-700 dark:bg-white/10 dark:text-gray-300">
+              <span
+                key={l.id}
+                className="rounded-full bg-black/5 px-2.5 py-0.5 text-[11px] text-gray-700 dark:bg-white/10 dark:text-gray-300"
+                style={labelHex(l.color) ? { background: `${labelHex(l.color)}26`, color: labelHex(l.color), fontWeight: 500 } : undefined}
+                data-annotation-chip={l.name}
+              >
                 {l.name}
               </span>
             ))}
@@ -797,6 +814,8 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: AnnotationLabel[]
   const [list, setList] = useState(labels);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** Marcador com a paleta de cores aberta. */
+  const [painting, setPainting] = useState<string | null>(null);
   const reload = async () => {
     setList(await call("annotations.labels"));
     onChanged();
@@ -810,8 +829,28 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: AnnotationLabel[]
     }
     await reload();
   };
+  /** Cria o marcador digitado (Enter, botão Criar, ou ao fechar com o nome ainda no campo). */
+  const createTyped = async (): Promise<boolean> => {
+    const n = name.trim();
+    if (!n) return true;
+    let ok = true;
+    await run(async () => {
+      try {
+        await call("annotations.labelCreate", { name: n });
+        setName("");
+      } catch (e) {
+        ok = false;
+        throw e;
+      }
+    });
+    return ok;
+  };
+  const close = async () => {
+    // Nome digitado e não confirmado com Enter: salva antes de fechar (antes, perdia).
+    if (await createTyped()) onClose();
+  };
   return (
-    <TaModal isOpen onClose={onClose} title="Editar marcadores" width="max-w-sm">
+    <TaModal isOpen onClose={() => void close()} title="Editar marcadores" width="max-w-sm">
       <div className="space-y-2" data-annotation-labels-modal>
         <div className="flex items-center gap-2">
           <Plus size={16} className="text-gray-400" />
@@ -821,18 +860,22 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: AnnotationLabel[]
             onKeyDown={(e) => {
               if (e.key === "Enter" && name.trim()) {
                 e.preventDefault();
-                void run(async () => {
-                  await call("annotations.labelCreate", { name });
-                  setName("");
-                });
+                void createTyped();
               }
             }}
             placeholder="Criar novo marcador"
             className="h-9 flex-1 border-b border-gray-200 bg-transparent text-theme-sm focus:border-brand-400 focus:outline-none dark:border-gray-700"
+            data-annotation-label-new
           />
+          {name.trim() && (
+            <button type="button" title="Criar marcador" onClick={() => void createTyped()} className="text-brand-600 hover:text-brand-700" data-annotation-label-create>
+              <Check size={16} />
+            </button>
+          )}
         </div>
         {list.map((l) => (
-          <div key={l.id} className="flex items-center gap-2">
+          <div key={l.id}>
+          <div className="flex items-center gap-2">
             <button type="button" title="Excluir marcador (as anotações ficam)" onClick={() => void run(() => call("annotations.labelDelete", { id: l.id }))} className="text-gray-400 hover:text-error-600">
               <Trash2 size={16} />
             </button>
@@ -843,11 +886,33 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: AnnotationLabel[]
               className="h-9 flex-1 border-b border-transparent bg-transparent text-theme-sm hover:border-gray-200 focus:border-brand-400 focus:outline-none dark:hover:border-gray-700"
             />
             <span className="text-[11px] text-gray-400">{l.count}</span>
+            <button
+              type="button"
+              title="Cor do marcador"
+              aria-label={`Cor do marcador ${l.name}`}
+              onClick={() => setPainting((p) => (p === l.id ? null : l.id))}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gray-200 dark:border-gray-700"
+              data-annotation-label-color-btn={l.name}
+            >
+              {l.color ? <span className="h-4 w-4 rounded-full" style={{ background: labelHex(l.color) }} /> : <Palette size={13} className="text-gray-400" />}
+            </button>
+          </div>
+          {painting === l.id && (
+            <div className="pl-7">
+              <LabelColorPalette
+                value={l.color}
+                onChange={(c) => {
+                  setPainting(null);
+                  void run(() => call("annotations.labelColor", { id: l.id, color: c }));
+                }}
+              />
+            </div>
+          )}
           </div>
         ))}
         {error && <p className="rounded-lg bg-error-50 px-3 py-2 text-theme-xs text-error-700">{error}</p>}
         <div className="flex justify-end pt-2">
-          <TaButton size="sm" variant="primary" onClick={onClose}>
+          <TaButton size="sm" variant="primary" onClick={() => void close()} data-annotation-labels-done>
             Concluído
           </TaButton>
         </div>

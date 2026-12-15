@@ -51,6 +51,7 @@ import migration0048 from "./migrations/0048_funil_ficha_cartao.sql?raw";
 import migration0049 from "./migrations/0049_cartao_pendente.sql?raw";
 import migration0050 from "./migrations/0050_anotacoes.sql?raw";
 import migration0051 from "./migrations/0051_anotacoes_vinculos.sql?raw";
+import migration0052 from "./migrations/0052_anotacoes_marcador_cor.sql?raw";
 
 export const MIGRATIONS: { name: string; sql: string }[] = [
   { name: "0000_init.sql", sql: migration0000 },
@@ -105,6 +106,7 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   { name: "0049_cartao_pendente.sql", sql: migration0049 },
   { name: "0050_anotacoes.sql", sql: migration0050 },
   { name: "0051_anotacoes_vinculos.sql", sql: migration0051 },
+  { name: "0052_anotacoes_marcador_cor.sql", sql: migration0052 },
 ];
 
 /** Aplica as migrations pendentes; devolve quantas rodaram. */

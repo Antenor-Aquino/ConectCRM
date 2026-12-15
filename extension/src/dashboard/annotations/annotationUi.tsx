@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Plus, Search } from "lucide-react";
 import { cn } from "@tailadmin";
-import type { AnnotationColor, AnnotationImage, AnnotationLabel } from "../../db/annotations";
+import { LABEL_COLOR_KEYS, type AnnotationColor, type AnnotationImage, type AnnotationLabel, type LabelColor } from "../../db/annotations";
 import { fetchVersion } from "../../lib/documentFiles";
 import { normalizeText } from "../../lib/search";
 
@@ -55,6 +55,53 @@ export function ColorPalette({ value, onChange }: { value: AnnotationColor; onCh
   );
 }
 
+/** Cores dos marcadores: tons legíveis no tema claro e no escuro. */
+export const LABEL_COLORS: Record<LabelColor, { label: string; hex: string }> = {
+  red: { label: "Vermelho", hex: "#dc2626" },
+  orange: { label: "Laranja", hex: "#ea580c" },
+  yellow: { label: "Amarelo", hex: "#ca8a04" },
+  green: { label: "Verde", hex: "#16a34a" },
+  teal: { label: "Verde-água", hex: "#0d9488" },
+  blue: { label: "Azul", hex: "#2563eb" },
+  purple: { label: "Roxo", hex: "#9333ea" },
+  pink: { label: "Rosa", hex: "#db2777" },
+  brown: { label: "Marrom", hex: "#a16207" },
+  gray: { label: "Cinza", hex: "#6b7280" },
+};
+export const labelHex = (c: LabelColor | null | undefined) => (c ? LABEL_COLORS[c]?.hex : undefined);
+
+/** Escolha da cor do marcador ("Sem cor" + a paleta). */
+export function LabelColorPalette({ value, onChange }: { value: LabelColor | null; onChange: (c: LabelColor | null) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 py-1" data-annotation-label-palette>
+      <button
+        type="button"
+        title="Sem cor"
+        aria-label="Sem cor"
+        onClick={() => onChange(null)}
+        className={cn("flex h-6 w-6 items-center justify-center rounded-full border-2 border-gray-300 dark:border-gray-600", value === null && "ring-2 ring-brand-500 ring-offset-1")}
+        data-annotation-label-color="none"
+      >
+        <span className="block h-px w-4 rotate-45 bg-gray-400" />
+      </button>
+      {LABEL_COLOR_KEYS.map((c) => (
+        <button
+          key={c}
+          type="button"
+          title={LABEL_COLORS[c].label}
+          aria-label={LABEL_COLORS[c].label}
+          onClick={() => onChange(c)}
+          style={{ background: LABEL_COLORS[c].hex }}
+          className={cn("flex h-6 w-6 items-center justify-center rounded-full", value === c && "ring-2 ring-brand-500 ring-offset-1 dark:ring-offset-gray-900")}
+          data-annotation-label-color={c}
+        >
+          {value === c && <Check size={12} className="text-white" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Marcar/desmarcar marcadores da anotação, com busca e "Criar". */
 export function LabelPicker({
   labels,
@@ -96,6 +143,7 @@ export function LabelPicker({
           <li key={l.id}>
             <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5">
               <input type="checkbox" checked={value.includes(l.id)} onChange={(e) => onChange(e.target.checked ? [...value, l.id] : value.filter((x) => x !== l.id))} />
+              {l.color && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: labelHex(l.color) }} />}
               <span className="truncate">{l.name}</span>
             </label>
           </li>

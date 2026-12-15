@@ -713,6 +713,7 @@ export const methods = {
   "annotations.labels": (db: DatabaseSync, ctx: DbContext) => annotations.listAnnotationLabels(db, ctx),
   "annotations.labelCreate": (db: DatabaseSync, ctx: DbContext, p: { name: string }) => annotations.createAnnotationLabel(db, ctx, p.name),
   "annotations.labelRename": (db: DatabaseSync, ctx: DbContext, p: Id & { name: string }) => annotations.renameAnnotationLabel(db, ctx, p.id, p.name),
+  "annotations.labelColor": (db: DatabaseSync, ctx: DbContext, p: Id & { color: string | null }) => annotations.setAnnotationLabelColor(db, ctx, p.id, p.color),
   "annotations.labelDelete": (db: DatabaseSync, ctx: DbContext, p: Id) => annotations.deleteAnnotationLabel(db, ctx, p.id),
   "todo.lists": (db: DatabaseSync, ctx: DbContext) => ({ lists: todo.listTodoLists(db, ctx), groups: todo.listTodoGroups(db, ctx), counts: todo.todoCounts(db, ctx) }),
   "todo.groupCreate": (db: DatabaseSync, ctx: DbContext, p: { name: string; listIds?: string[] }) => todo.createTodoGroup(db, ctx, p),

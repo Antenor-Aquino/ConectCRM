@@ -19,6 +19,12 @@ dos cartões (histórico de cada negócio) e do To Do (tarefas com prazo).
 ## Tela (menu "Anotações")
 - **Lateral**: Notas, os marcadores (com quantas anotações), Editar
   marcadores e Arquivo. Excluídas vão para a Lixeira do CRM (30 dias).
+- **Editar marcadores** (0.2.187): criar (Enter, botão ✓ ou só clicar em
+  Concluído: o nome digitado não se perde), renomear, excluir e **escolher a
+  cor** (vermelho, laranja, amarelo, verde, verde-água, azul, roxo, rosa,
+  marrom, cinza ou sem cor; `annotation_label.color`, migration 0052). Na
+  lateral, o ícone e o nome do marcador ficam na cor escolhida; nos cartões,
+  o marcador aparece com fundo e texto na cor.
 - **Pesquisa** em título, texto, itens da lista, marcadores e nome das
   imagens; sem acento e com várias palavras. Com pesquisa ou marcador,
   aparecem também as arquivadas (como no Keep).
