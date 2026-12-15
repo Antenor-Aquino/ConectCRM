@@ -689,12 +689,17 @@ export function TaskModal({
                     <Circle size={20} />
                   )}
                 </button>
-                <input
+                {/* Título longo quebra em linhas (antes, o começo sumia na caixa de uma linha). */}
+                <textarea
                   autoFocus={!request.id}
-                  className={cn("w-full border-none bg-transparent text-lg font-medium text-gray-800 outline-none placeholder:text-gray-400 dark:text-white/90", done && "line-through opacity-60")}
+                  rows={1}
+                  style={{ fieldSizing: "content" } as React.CSSProperties}
+                  className={cn("w-full resize-none border-none bg-transparent text-lg font-medium leading-snug text-gray-800 outline-none placeholder:text-gray-400 dark:text-white/90", done && "line-through opacity-60")}
                   placeholder="Nome da atividade"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, " "))}
+                  onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                  data-task-title
                 />
               </div>
               <LinkedTextarea
@@ -823,6 +828,30 @@ export function TaskModal({
                   )}
                 </div>
               )}
+              <div className="ml-8 mt-5" data-task-link-block>
+                <Field label="Vinculado a" hint="Opcional: negócio, ticket, etapa de projeto ou contato (o que não existe pode ser cadastrado aqui).">
+                  <Combobox
+                    value={link}
+                    onChange={setLink}
+                    search={searchLinks}
+                    placeholder="Buscar negócio, ticket, projeto ou contato"
+                    onCreate={createLinkPerson}
+                    createLabel="Cadastrar contato"
+                    onOpenValue={linkPersonId ? () => setEditPersonId(linkPersonId) : undefined}
+                    openTitle="Abrir o cadastro do contato (celular, e-mail…)"
+                  />
+                </Field>
+                <Field label="Tags">
+                  <TagPicker entity="activity" value={tagIds} onChange={setTagIds} />
+                </Field>
+
+                {link && (
+                  <p className="mt-1 flex items-center gap-1 text-theme-xs text-gray-500">
+                    <Link2 size={12} />{" "}
+                    {linkDealId ? "Contato e organização vêm do cartão vinculado." : "Vinculada ao contato (e à organização principal dele). Clique no nome para completar o cadastro."}
+                  </p>
+                )}
+              </div>
             </div>
 
             <div>
@@ -912,7 +941,7 @@ export function TaskModal({
                   {calMsg && <p className="mt-2 text-theme-xs text-error-600">{calMsg}</p>}
                 </div>
               )}
-              <Field label="Início" hint="Padrão: o momento do cadastro. Pode ser uma data futura.">
+              <Field label="Início">
                 <WhenPicker
                   value={when}
                   duration={duration}
@@ -923,7 +952,7 @@ export function TaskModal({
                   }}
                 />
               </Field>
-              <Field label="Repetir" hint={series ? `Ocorrência ${series.index > 0 ? `nº ${series.index}` : "avulsa"} de uma série.` : "Opcional: diária, dias úteis, semanal, mensal, anual ou a cada X dias."}>
+              <Field label="Repetir" hint={series ? `Ocorrência ${series.index > 0 ? `nº ${series.index}` : "avulsa"} de uma série.` : undefined}>
                 <RecurrenceEditor value={recurrence} start={series && !dateChanged ? new Date(series.startAt) : when} onChange={setRecurrence} />
                 {series && (
                   <button
@@ -950,7 +979,7 @@ export function TaskModal({
                   </button>
                 )}
               </Field>
-              <Field label="Lembretes" hint="Quanto tempo antes do início e por onde avisar.">
+              <Field label="Lembretes">
                 <RemindersEditor
                   value={reminders}
                   onChange={setReminders}
@@ -986,35 +1015,17 @@ export function TaskModal({
                   )}
                 </div>
               </Field>
-              <Field label="Finalização" hint="Opcional. Sem finalização, a atividade nunca fica atrasada.">
+              <Field label="Finalização" hint="Opcional: sem ela, a atividade nunca fica atrasada.">
                 <EndPicker value={endAt} start={when} onChange={setEndAt} />
               </Field>
-              <Field label="Vinculado a" hint="Opcional: negócio, ticket, etapa de projeto ou contato. Contato que não existe pode ser cadastrado aqui.">
-                <Combobox
-                  value={link}
-                  onChange={setLink}
-                  search={searchLinks}
-                  placeholder="Buscar negócio, ticket, projeto ou contato"
-                  onCreate={createLinkPerson}
-                  createLabel="Cadastrar contato"
-                  onOpenValue={linkPersonId ? () => setEditPersonId(linkPersonId) : undefined}
-                  openTitle="Abrir o cadastro do contato (celular, e-mail…)"
-                />
-              </Field>
-              <Field label="Tags">
-                <TagPicker entity="activity" value={tagIds} onChange={setTagIds} />
-              </Field>
-
-              {link && (
-                <p className="mt-1 flex items-center gap-1 text-theme-xs text-gray-500">
-                  <Link2 size={12} />{" "}
-                  {linkDealId ? "Contato e organização vêm do cartão vinculado." : "Vinculada ao contato (e à organização principal dele). Clique no nome para completar o cadastro."}
-                </p>
-              )}
             </div>
           </div>
           <ErrorText>{error}</ErrorText>
-          <div className="mt-6 flex items-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+          {/* Rodapé fixo: Salvar e Cancelar sempre à vista, sem rolar a janela até o fim. */}
+          <div
+            className="sticky -bottom-5 z-10 -mx-5 -mb-5 mt-6 flex flex-wrap items-center gap-2 rounded-b-2xl border-t border-gray-100 bg-white/95 px-5 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95"
+            data-task-footer
+          >
             <TaButton variant="primary" size="md" disabled={saving || !title.trim()} onClick={() => void save()} data-task-save>
               Salvar
             </TaButton>
