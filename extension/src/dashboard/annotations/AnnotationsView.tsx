@@ -3,7 +3,7 @@
 // "Criar uma nota…", Fixadas e Outras em mosaico (ou lista), com arrastar e
 // soltar para mudar a ordem. Clicar numa anotação abre a edição.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, ArchiveRestore, Bell, Briefcase, Building2, CheckSquare, Copy, ImagePlus, LayoutGrid, Lightbulb, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Rows3, Search, Tag, Trash2, User, X } from "lucide-react";
+import { Archive, ArchiveRestore, Bell, Briefcase, Building2, Check, CheckSquare, Copy, ImagePlus, LayoutGrid, Lightbulb, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Rows3, Search, Tag, Trash2, User, X } from "lucide-react";
 import { TaButton, TaModal, TaSelect, cn } from "@tailadmin";
 import { call } from "../../rpc/client";
 import type { Annotation, AnnotationColor, AnnotationLabel } from "../../db/annotations";
@@ -810,8 +810,28 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: AnnotationLabel[]
     }
     await reload();
   };
+  /** Cria o marcador digitado (Enter, botão Criar, ou ao fechar com o nome ainda no campo). */
+  const createTyped = async (): Promise<boolean> => {
+    const n = name.trim();
+    if (!n) return true;
+    let ok = true;
+    await run(async () => {
+      try {
+        await call("annotations.labelCreate", { name: n });
+        setName("");
+      } catch (e) {
+        ok = false;
+        throw e;
+      }
+    });
+    return ok;
+  };
+  const close = async () => {
+    // Nome digitado e não confirmado com Enter: salva antes de fechar (antes, perdia).
+    if (await createTyped()) onClose();
+  };
   return (
-    <TaModal isOpen onClose={onClose} title="Editar marcadores" width="max-w-sm">
+    <TaModal isOpen onClose={() => void close()} title="Editar marcadores" width="max-w-sm">
       <div className="space-y-2" data-annotation-labels-modal>
         <div className="flex items-center gap-2">
           <Plus size={16} className="text-gray-400" />
@@ -821,15 +841,18 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: AnnotationLabel[]
             onKeyDown={(e) => {
               if (e.key === "Enter" && name.trim()) {
                 e.preventDefault();
-                void run(async () => {
-                  await call("annotations.labelCreate", { name });
-                  setName("");
-                });
+                void createTyped();
               }
             }}
             placeholder="Criar novo marcador"
             className="h-9 flex-1 border-b border-gray-200 bg-transparent text-theme-sm focus:border-brand-400 focus:outline-none dark:border-gray-700"
+            data-annotation-label-new
           />
+          {name.trim() && (
+            <button type="button" title="Criar marcador" onClick={() => void createTyped()} className="text-brand-600 hover:text-brand-700" data-annotation-label-create>
+              <Check size={16} />
+            </button>
+          )}
         </div>
         {list.map((l) => (
           <div key={l.id} className="flex items-center gap-2">
@@ -847,7 +870,7 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: AnnotationLabel[]
         ))}
         {error && <p className="rounded-lg bg-error-50 px-3 py-2 text-theme-xs text-error-700">{error}</p>}
         <div className="flex justify-end pt-2">
-          <TaButton size="sm" variant="primary" onClick={onClose}>
+          <TaButton size="sm" variant="primary" onClick={() => void close()} data-annotation-labels-done>
             Concluído
           </TaButton>
         </div>

@@ -137,4 +137,27 @@ describe("Anotações (tela)", () => {
     expect(mock.list.find((a) => a.body === "Ligar para o Fábio")).toMatchObject({ deal_id: "c9" });
     expect(qa("[data-annotation]")).toHaveLength(1);
   });
+  it("Editar marcadores: o nome digitado é salvo com Enter, com o botão Criar e ao clicar em Concluído", async () => {
+    render(<AnnotationsView />);
+    await settle();
+    const open = async () => {
+      fireEvent.click(screen.getByText("Editar marcadores"));
+      await settle();
+    };
+    await open();
+    fireEvent.change(q("[data-annotation-label-new]"), { target: { value: "Perseus" } });
+    fireEvent.keyDown(q("[data-annotation-label-new]"), { key: "Enter" });
+    await settle();
+    fireEvent.change(q("[data-annotation-label-new]"), { target: { value: "ClaudiaCRM" } });
+    fireEvent.click(q("[data-annotation-label-create]"));
+    await settle();
+    // Digita e clica direto em Concluído (antes, perdia o nome).
+    fireEvent.change(q("[data-annotation-label-new]"), { target: { value: "Stepple" } });
+    fireEvent.click(q("[data-annotation-labels-done]"));
+    await settle();
+    expect(mock.labels.map((l) => l.name)).toEqual(["PowerCubus", "Perseus", "ClaudiaCRM", "Stepple"]);
+    expect(document.querySelector("[data-annotation-labels-modal]")).toBeNull();
+    // O marcador aparece na lista da esquerda.
+    expect(screen.getByText("Stepple")).toBeTruthy();
+  });
 });

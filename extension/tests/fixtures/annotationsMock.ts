@@ -82,7 +82,7 @@ export function annotationsMock(seed: { annotations?: Partial<Annotation>[]; lab
       case "annotations.labels":
         return labelList();
       case "annotations.labelCreate": {
-        const l = { id: id("l"), name: params.name };
+        const l = { id: id("lbl"), name: params.name };
         labels.push(l);
         return l.id;
       }
