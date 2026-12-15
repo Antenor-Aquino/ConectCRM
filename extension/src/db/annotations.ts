@@ -22,9 +22,14 @@ export interface AnnotationItem {
   position: number;
 }
 
+/** Cores dos marcadores (a tela converte em tons). */
+export const LABEL_COLOR_KEYS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "brown", "gray"] as const;
+export type LabelColor = (typeof LABEL_COLOR_KEYS)[number];
+
 export interface AnnotationLabel {
   id: string;
   name: string;
+  color: LabelColor | null;
   /** Quantas anotações (não excluídas) usam o marcador. */
   count: number;
 }
@@ -61,7 +66,7 @@ export interface Annotation {
   reminded_at: string | null;
   remind_whatsapp: number;
   items: AnnotationItem[];
-  labels: { id: string; name: string }[];
+  labels: { id: string; name: string; color: LabelColor | null }[];
   images: AnnotationImage[];
 }
 
@@ -276,14 +281,14 @@ function withDetails(db: DatabaseSync, rows: Row[]): Annotation[] {
     ...ids,
   ))
     items.set(r.annotation_id, [...(items.get(r.annotation_id) ?? []), { id: r.id, text: r.text, done: r.done, position: r.position }]);
-  const labels = new Map<string, { id: string; name: string }[]>();
-  for (const r of many<{ annotation_id: string; id: string; name: string }>(
+  const labels = new Map<string, { id: string; name: string; color: LabelColor | null }[]>();
+  for (const r of many<{ annotation_id: string; id: string; name: string; color: LabelColor | null }>(
     db,
-    `SELECT k.annotation_id, l.id, l.name FROM annotation_label_link k JOIN annotation_label l ON l.id = k.label_id AND l.deleted_at IS NULL
+    `SELECT k.annotation_id, l.id, l.name, l.color FROM annotation_label_link k JOIN annotation_label l ON l.id = k.label_id AND l.deleted_at IS NULL
      WHERE k.annotation_id IN (${ph}) AND k.deleted_at IS NULL ORDER BY l.name COLLATE NOCASE`,
     ...ids,
   ))
-    labels.set(r.annotation_id, [...(labels.get(r.annotation_id) ?? []), { id: r.id, name: r.name }]);
+    labels.set(r.annotation_id, [...(labels.get(r.annotation_id) ?? []), { id: r.id, name: r.name, color: r.color }]);
   const images = new Map<string, AnnotationImage[]>();
   for (const r of many<AnnotationImage & { entity_id: string }>(
     db,
@@ -340,7 +345,7 @@ export function listAnnotations(db: DatabaseSync, ctx: DbContext, f: AnnotationF
 export function listAnnotationLabels(db: DatabaseSync, ctx: DbContext): AnnotationLabel[] {
   return many<AnnotationLabel>(
     db,
-    `SELECT l.id, l.name, (SELECT COUNT(*) FROM annotation_label_link k JOIN annotation a ON a.id = k.annotation_id AND a.deleted_at IS NULL
+    `SELECT l.id, l.name, l.color, (SELECT COUNT(*) FROM annotation_label_link k JOIN annotation a ON a.id = k.annotation_id AND a.deleted_at IS NULL
        WHERE k.label_id = l.id AND k.deleted_at IS NULL) AS count
      FROM annotation_label l WHERE l.owner_id = ? AND l.deleted_at IS NULL ORDER BY l.name COLLATE NOCASE`,
     ownerOf(ctx),
@@ -364,6 +369,13 @@ export function renameAnnotationLabel(db: DatabaseSync, ctx: DbContext, id: stri
   const n = requireText(name, "Informe o nome do marcador.").slice(0, 50);
   if (sameName(db, ctx, n, id)) throw new ValidationError("Já existe um marcador com esse nome.");
   updateRow(db, ctx, "annotation_label", id, { name: n });
+}
+
+/** Cor do marcador (null = sem cor). */
+export function setAnnotationLabelColor(db: DatabaseSync, ctx: DbContext, id: string, color: string | null): void {
+  if (!one(db, "SELECT 1 FROM annotation_label WHERE id = ? AND owner_id = ? AND deleted_at IS NULL", id, ownerOf(ctx))) throw new ValidationError("Marcador não encontrado.");
+  if (color != null && !(LABEL_COLOR_KEYS as readonly string[]).includes(color)) throw new ValidationError("Cor inválida.");
+  updateRow(db, ctx, "annotation_label", id, { color });
 }
 
 /** Exclui o marcador (as anotações ficam, sem ele). */

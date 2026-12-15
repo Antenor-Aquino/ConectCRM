@@ -21,7 +21,7 @@ beforeEach(() => {
   mock = annotationsMock({
     labels: [{ id: "l1", name: "PowerCubus" }],
     annotations: [
-      { id: "a1", title: "Wagner Interelos", body: "PowerCubus", labels: [{ id: "l1", name: "PowerCubus" }] },
+      { id: "a1", title: "Wagner Interelos", body: "PowerCubus", labels: [{ id: "l1", name: "PowerCubus", color: null }] },
       { id: "a2", title: "Pendências ClaudiaCRM", kind: "list", color: "blossom", items: [{ id: "i1", text: "Contrato", done: 0, position: 0 }, { id: "i2", text: "Freshdesk", done: 1, position: 1 }] },
     ],
   });
@@ -159,5 +159,28 @@ describe("Anotações (tela)", () => {
     expect(document.querySelector("[data-annotation-labels-modal]")).toBeNull();
     // O marcador aparece na lista da esquerda.
     expect(screen.getByText("Stepple")).toBeTruthy();
+  });
+  it("cor do marcador: escolhida em Editar marcadores, aparece no menu e no marcador do cartão", async () => {
+    render(<AnnotationsView />);
+    await settle();
+    fireEvent.click(screen.getByText("Editar marcadores"));
+    await settle();
+    fireEvent.click(q('[data-annotation-label-color-btn="PowerCubus"]'));
+    fireEvent.click(q('[data-annotation-label-palette] [data-annotation-label-color="blue"]'));
+    await settle();
+    expect(mock.labels[0]!.color).toBe("blue");
+    fireEvent.click(q("[data-annotation-labels-done]"));
+    await settle();
+    const side = q('[data-annotation-side="PowerCubus"]');
+    expect(side.querySelector("[data-annotation-side-color]")!.getAttribute("data-annotation-side-color")).toBe("#2563eb");
+    expect((side.querySelector("span.flex-1") as HTMLElement).style.color).toBe("rgb(37, 99, 235)");
+    expect(q('[data-annotation-chip="PowerCubus"]').style.color).toBe("rgb(37, 99, 235)");
+    // Sem cor de novo.
+    fireEvent.click(screen.getByText("Editar marcadores"));
+    await settle();
+    fireEvent.click(q('[data-annotation-label-color-btn="PowerCubus"]'));
+    fireEvent.click(q('[data-annotation-label-color="none"]'));
+    await settle();
+    expect(mock.labels[0]!.color).toBeNull();
   });
 });

@@ -1,13 +1,13 @@
 // "Servidor" em memória das Anotações para testes de tela (e prévia visual).
-import type { Annotation, AnnotationInput, AnnotationLabel } from "../../src/db/annotations";
+import type { Annotation, AnnotationInput, AnnotationLabel, LabelColor } from "../../src/db/annotations";
 
 const BLANK = { deal_id: null, deal_title: null, pipeline_id: null, person_id: null, person_name: null, organization_id: null, organization_name: null, remind_at: null, reminded_at: null, remind_whatsapp: 0 };
 
-export function annotationsMock(seed: { annotations?: Partial<Annotation>[]; labels?: { id: string; name: string }[] } = {}) {
+export function annotationsMock(seed: { annotations?: Partial<Annotation>[]; labels?: { id: string; name: string; color?: LabelColor | null }[] } = {}) {
   let n = 0;
   const id = (p: string) => `${p}${++n}`;
   const now = () => new Date(2026, 11, 1, 10, n).toISOString();
-  const labels: { id: string; name: string }[] = [...(seed.labels ?? [])];
+  const labels: { id: string; name: string; color: LabelColor | null }[] = (seed.labels ?? []).map((l) => ({ color: null, ...l }));
   const list: Annotation[] = (seed.annotations ?? []).map((a, i) => ({
     ...BLANK,
     id: a.id ?? id("a"),
@@ -82,9 +82,15 @@ export function annotationsMock(seed: { annotations?: Partial<Annotation>[]; lab
       case "annotations.labels":
         return labelList();
       case "annotations.labelCreate": {
-        const l = { id: id("lbl"), name: params.name };
+        const l = { id: id("lbl"), name: params.name, color: null };
         labels.push(l);
         return l.id;
+      }
+      case "annotations.labelColor": {
+        const l = labels.find((x) => x.id === params.id)!;
+        l.color = params.color;
+        for (const a of list) a.labels = a.labels.map((x) => (x.id === l.id ? { ...x, color: l.color } : x));
+        return undefined;
       }
       default:
         return [];

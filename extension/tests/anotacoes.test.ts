@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createAnnotation,
   createAnnotationLabel,
+  setAnnotationLabelColor,
   deleteAnnotation,
   deleteAnnotationLabel,
   duplicateAnnotation,
@@ -161,5 +162,18 @@ describe("Anotações, fase 2: Copiloto", () => {
     expect(annotationsForCopilot(db, ctx, { marcador: "nada" })).toMatchObject({ erro: expect.any(String), opcoes: ["ClaudiaCRM"] });
     expect(annotationsForCopilot(db, ctx, { texto: "segredo" })).toMatchObject({ total: 0 });
     expect(DATA_TOOLS.some((t) => t.name === "buscar_anotacoes")).toBe(true);
+  });
+  it("cor do marcador: grava, aparece na lista e nas anotações; cor inválida e marcador de outro usuário recusados", async () => {
+    const { db, ctx, ctxOutro } = await setup();
+    const l = createAnnotationLabel(db, ctx, "Perseus");
+    const a = createAnnotation(db, ctx, { title: "Reunião", labelIds: [l] });
+    expect(listAnnotationLabels(db, ctx)[0]).toMatchObject({ name: "Perseus", color: null });
+    setAnnotationLabelColor(db, ctx, l, "blue");
+    expect(listAnnotationLabels(db, ctx)[0]).toMatchObject({ name: "Perseus", color: "blue", count: 1 });
+    expect(getAnnotation(db, ctx, a)!.labels).toEqual([{ id: l, name: "Perseus", color: "blue" }]);
+    expect(() => setAnnotationLabelColor(db, ctx, l, "azul")).toThrow(/Cor inválida/);
+    expect(() => setAnnotationLabelColor(db, ctxOutro, l, "red")).toThrow(/não encontrado/);
+    setAnnotationLabelColor(db, ctx, l, null);
+    expect(listAnnotationLabels(db, ctx)[0]!.color).toBeNull();
   });
 });
