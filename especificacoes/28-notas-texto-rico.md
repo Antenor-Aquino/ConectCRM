@@ -9,6 +9,7 @@
 - Imagens vão para o GED ao salvar (tipo "Foto/imagem"). A nota guarda só a referência (`<img data-doc-id>`); ao abrir, o arquivo é carregado do GED. Clicar na imagem abre o documento.
 - Arquivos que não são imagem (colados, arrastados ou "Anexar arquivo") continuam como anexo da nota.
 - Ditado por voz e transcrição de reunião entram no ponto do cursor (ou no fim).
+- Transcrição de reunião: antes de escolher o arquivo, uma janela pergunta o **contexto da reunião** (vendas, negociação, acompanhamento de cliente, implantação, suporte, reclamação, cancelamento, cobrança, reunião interna ou outro, com detalhes opcionais). A IA usa o contexto para dar o foco do resumo, e ele aparece no topo da nota. A última escolha fica lembrada.
 
 ## Formato (`src/lib/richNote.ts`)
 - Nota rica = `<!--rich-->` + HTML. Notas antigas (texto simples com `[imagem:<doc>]`) continuam aparecendo como antes e viram texto rico na primeira edição (`plainToHtml`).
