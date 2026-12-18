@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTranscript, nextMeetingActivity, parseSummary, readTranscript, summarizeMeeting, summaryNote, summaryPrompt } from "../src/lib/meetingSummary";
+import { cleanTranscript, meetingContextLabel, nextMeetingActivity, parseSummary, readTranscript, summarizeMeeting, summaryNote, summaryPrompt } from "../src/lib/meetingSummary";
 import type { AiSettings } from "../src/lib/ai";
 
 const answer = JSON.stringify({
@@ -60,5 +60,18 @@ describe("nota a partir da transcrição de reunião", () => {
     });
     expect(prompt).toContain("Negócio/cartão: FACESF.");
     expect(s.proximaReuniao?.data).toBe("2026-12-15");
+  });
+
+  it("o contexto da reunião orienta o prompt; sem contexto o prompt fica como era", () => {
+    const base = { cardTitle: "FACESF", typeNames: ["Reunião"], fileName: "r.txt" };
+    const sem = summaryPrompt("texto", base);
+    expect(sem).not.toContain("Contexto informado");
+    const canc = summaryPrompt("texto", { ...base, context: { key: "cancelamento" } });
+    expect(canc).toContain("Contexto informado por quem registrou: Cancelamento.");
+    expect(canc).toContain("tentativas de retenção");
+    const outro = summaryPrompt("texto", { ...base, context: { key: "outro", details: "reunião com o contador" } });
+    expect(outro).toContain("Contexto informado por quem registrou: reunião com o contador.");
+    expect(meetingContextLabel({ key: "vendas", details: " primeira visita " })).toBe("Vendas — primeira visita");
+    expect(meetingContextLabel(null)).toBe("");
   });
 });

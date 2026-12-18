@@ -23,13 +23,51 @@ export function cleanTranscript(raw: string): string {
   return out.join("\n");
 }
 
+/** Contexto da reunião, escolhido antes de enviar a transcrição: orienta o foco do resumo. */
+export const MEETING_CONTEXTS = [
+  { key: "vendas", label: "Vendas", hint: "Prospecção, apresentação ou proposta", focus: "reunião de VENDAS: destaque necessidades e dores do cliente, interesse demonstrado, objeções, orçamento, quem decide, prazo de compra e o que falta para fechar." },
+  { key: "negociacao", label: "Negociação", hint: "Preço, condições, contrato ou renovação", focus: "NEGOCIAÇÃO: destaque valores, descontos, condições de pagamento, cláusulas de contrato, concessões de cada lado e o que ainda está em aberto." },
+  { key: "acompanhamento", label: "Acompanhamento de cliente", hint: "Visita, alinhamento ou reunião de rotina", focus: "ACOMPANHAMENTO de cliente: destaque satisfação, uso do produto/serviço, resultados, riscos de perda e oportunidades de ampliar o negócio." },
+  { key: "implantacao", label: "Implantação", hint: "Onboarding, treinamento ou projeto", focus: "IMPLANTAÇÃO/projeto: destaque etapas, entregas, responsáveis, prazos, impedimentos e o que depende do cliente." },
+  { key: "suporte", label: "Suporte", hint: "Dúvida ou problema técnico", focus: "SUPORTE: destaque o problema relatado, o que já foi tentado, a solução ou contorno combinado e o que ficou pendente." },
+  { key: "reclamacao", label: "Reclamação", hint: "Cliente insatisfeito", focus: "RECLAMAÇÃO: destaque a causa da insatisfação, o impacto para o cliente, o que prometemos, o prazo para resolver e o risco de perder o cliente; registre as reclamações com fidelidade." },
+  { key: "cancelamento", label: "Cancelamento", hint: "Pedido de cancelamento ou retenção", focus: "CANCELAMENTO: destaque os motivos do pedido, as tentativas de retenção e as condições oferecidas, a decisão final do cliente e os passos do encerramento (prazos, multas, devoluções)." },
+  { key: "cobranca", label: "Cobrança", hint: "Pagamento em atraso ou acordo", focus: "COBRANÇA: destaque valores em aberto, motivo do atraso, acordo proposto ou fechado (parcelas, datas) e as garantias combinadas." },
+  { key: "interna", label: "Reunião interna", hint: "Só com a equipe", focus: "reunião INTERNA da equipe (sem cliente): destaque decisões, responsáveis e prazos; 'clima' é o da equipe." },
+  { key: "outro", label: "Outro", hint: "Descreva abaixo", focus: "" },
+] as const;
+export type MeetingContextKey = (typeof MEETING_CONTEXTS)[number]["key"];
+export interface MeetingContext {
+  key: MeetingContextKey;
+  /** Detalhe livre ("cliente quer trocar de plano", "2ª reclamação do mês"…). */
+  details?: string;
+}
+export const meetingContextLabel = (c: MeetingContext | null | undefined) => {
+  if (!c) return "";
+  const label = MEETING_CONTEXTS.find((x) => x.key === c.key)?.label ?? "";
+  const d = c.details?.trim();
+  return c.key === "outro" ? d || "Outro" : d ? `${label} — ${d}` : label;
+};
+
 const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export function summaryPrompt(transcript: string, ctx: { cardTitle?: string | null; typeNames: string[]; fileName: string }, now = new Date()): string {
+export interface SummaryContext {
+  cardTitle?: string | null;
+  typeNames: string[];
+  fileName: string;
+  context?: MeetingContext | null;
+}
+
+export function summaryPrompt(transcript: string, ctx: SummaryContext, now = new Date()): string {
+  const c = ctx.context ? MEETING_CONTEXTS.find((x) => x.key === ctx.context!.key) : null;
+  const details = ctx.context?.details?.trim();
   return [
     "Você recebe a transcrição de uma reunião de um vendedor/atendente com um cliente, registrada num CRM.",
     ctx.cardTitle ? `Negócio/cartão: ${ctx.cardTitle}.` : "",
+    c ? `Contexto informado por quem registrou: ${meetingContextLabel(ctx.context)}.${c.focus ? ` Trata-se de ${c.focus}` : ""}` : "",
+    c && details && c.key !== "outro" ? `Observação sobre o contexto: ${details}.` : "",
+    c ? "Use o contexto para dar o foco certo ao título, ao resumo e às listas, sem inventar nada que não esteja na transcrição." : "",
     `Arquivo: ${ctx.fileName}. Hoje é ${WEEKDAYS[now.getDay()]}, ${iso(now)}.`,
     "Faça um RESUMO EXECUTIVO em português do Brasil, objetivo, só com o que está na transcrição (não invente; nomes, valores, datas e prazos exatos).",
     "Responda SÓ com um JSON, sem texto em volta:",
@@ -56,6 +94,8 @@ export function summaryPrompt(transcript: string, ctx: { cardTitle?: string | nu
 export type MeetingClimate = "positivo" | "neutro" | "tenso" | "negativo";
 
 export interface MeetingSummary {
+  /** Contexto escolhido antes de resumir (rótulo pronto para a nota). */
+  contexto?: string;
   titulo: string;
   participantes: string[];
   resumo: string;
@@ -126,6 +166,7 @@ export function summaryNote(s: MeetingSummary, fileName: string): string {
   return [
     `Resumo executivo da reunião — ${s.titulo}`,
     `(transcrição: ${fileName})`,
+    ...(s.contexto ? [`Contexto: ${s.contexto}`] : []),
     "",
     ...(s.participantes.length ? [`Participantes: ${s.participantes.join(", ")}`, ""] : []),
     ...(s.resumo ? [s.resumo, ""] : []),
@@ -188,11 +229,13 @@ export async function readTranscript(file: File): Promise<{ text: string; trunca
 export async function summarizeMeeting(
   ai: AiSettings,
   transcript: string,
-  ctx: { cardTitle?: string | null; typeNames: string[]; fileName: string },
+  ctx: SummaryContext,
   generate: typeof aiGenerate = aiGenerate,
   now = new Date(),
 ): Promise<MeetingSummary> {
-  return parseSummary(await generate(ai, summaryPrompt(transcript, ctx, now), [], 4000));
+  const s = parseSummary(await generate(ai, summaryPrompt(transcript, ctx, now), [], 4000));
+  const label = meetingContextLabel(ctx.context);
+  return label ? { ...s, contexto: label } : s;
 }
 
 // ---------- Nota rica (HTML) com gráfico e fluxo ----------
@@ -330,7 +373,7 @@ export function summaryHtml(s: MeetingSummary, fileName: string): string {
   const list = (items: string[], mark = false) => `<ul>${items.map((i) => `<li><p>${mark ? `<mark>${labeled(i)}</mark>` : labeled(i)}</p></li>`).join("")}</ul>`;
   const sec = (title: string, items: string[], mark = false) => (items.length ? `<h3>${title}</h3>${list(items, mark)}` : "");
   const out: string[] = [`<h2>Resumo executivo — ${esc(s.titulo)}</h2>`];
-  const meta = [s.participantes.length ? `<strong>Participantes:</strong> ${esc(s.participantes.join(", "))}` : "", `<strong>Transcrição:</strong> ${esc(fileName)}`].filter(Boolean);
+  const meta = [s.contexto ? `<strong>Contexto:</strong> ${esc(s.contexto)}` : "", s.participantes.length ? `<strong>Participantes:</strong> ${esc(s.participantes.join(", "))}` : "", `<strong>Transcrição:</strong> ${esc(fileName)}`].filter(Boolean);
   out.push(`<p>${meta.join(" · ")}</p>`);
   if (s.resumo) out.push(`<blockquote><p>${esc(s.resumo)}</p></blockquote>`);
   if (s.clima) out.push(`<p><strong>Clima da reunião:</strong> ${CLIMA[s.clima].label}${s.climaMotivo ? ` — ${esc(s.climaMotivo)}` : ""}</p>`);
