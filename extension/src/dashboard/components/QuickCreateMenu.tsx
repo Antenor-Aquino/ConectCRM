@@ -3,9 +3,9 @@ import { useState } from "react";
 import { Building2, CircleCheck, FolderKanban, Handshake, LifeBuoy, Plus, User } from "lucide-react";
 import { cn } from "@tailadmin";
 import type { PipelineType } from "../../db/pipelines";
-import { visibleQuickCreateOptions, type QuickCreateId, type QuickCreateOption } from "../../lib/quickCreate";
+import { visibleQuickCreateOptions, type ActiveFunnelType, type QuickCreateOption } from "../../lib/quickCreate";
 
-const ICONS: Record<QuickCreateId, React.ReactNode> = {
+const ICONS: Record<string, React.ReactNode> = {
   tarefa: <CircleCheck size={16} />,
   contato: <User size={16} />,
   organizacao: <Building2 size={16} />,
@@ -13,16 +13,19 @@ const ICONS: Record<QuickCreateId, React.ReactNode> = {
   ticket: <LifeBuoy size={16} />,
   projeto: <FolderKanban size={16} />,
 };
+const TYPE_ICON: Record<PipelineType, React.ReactNode> = { comercial: ICONS.negocio, operacional: ICONS.ticket, projeto: ICONS.projeto };
 
 export function QuickCreateMenu({
   activeTypes,
+  funnelTypes = [],
   onSelect,
 }: {
   activeTypes: PipelineType[];
+  funnelTypes?: ActiveFunnelType[];
   onSelect: (option: QuickCreateOption) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const options = visibleQuickCreateOptions(activeTypes);
+  const options = visibleQuickCreateOptions(activeTypes, funnelTypes);
 
   return (
     <div className="relative ml-1 shrink-0">
@@ -51,7 +54,7 @@ export function QuickCreateMenu({
                 }}
                 className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-theme-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/5"
               >
-                <span className="text-gray-500">{ICONS[o.id]}</span>
+                <span className="text-gray-500">{ICONS[o.id] ?? (o.requires && TYPE_ICON[o.requires])}</span>
                 {o.label}
               </button>
             ))}

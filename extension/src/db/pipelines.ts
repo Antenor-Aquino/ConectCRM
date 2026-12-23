@@ -1,6 +1,7 @@
 import { isCardFieldKey, MAX_CARD_FIELDS } from "../lib/cardFields";
 import { isDetailKey, type DetailItem } from "../lib/detailLayout";
 import { PIPELINE_TYPE_ORDER } from "../lib/cardTypes";
+import { assertFunnelTypeFor } from "./funnelTypes";
 import { insertRow, softDelete, updateRow, type DbContext } from "./repo";
 import { moveToTrash, type TrashNotice } from "./trash";
 import { many, one, withTransaction, type DatabaseSync } from "./sql";
@@ -29,6 +30,10 @@ export interface Pipeline {
   detail_layout: string | null;
   /** Empresa que assina as mensagens dos cartões deste funil (lembrete por WhatsApp). */
   company_name: string | null;
+  /** Tipo de funil cadastrado (spec 01, seção 2.2); null = só o tipo padrão. */
+  card_type_id: string | null;
+  card_type_name: string | null;
+  card_type_gender: "m" | "f" | null;
   version: number;
 }
 
@@ -46,19 +51,30 @@ export interface Stage {
 export interface NewPipeline {
   name: string;
   type: PipelineType;
+  /** Tipo cadastrado com base em `type` (opcional). */
+  cardTypeId?: string | null;
   icon?: string | null;
   color?: string | null;
   stages: { name: string; color?: string | null; probability?: number | null; staleDays?: number | null }[];
 }
 
-/** Por categoria (comercial, projeto, operacional) e depois por nome. */
+/** Por categoria (comercial, projeto, operacional; depois os tipos cadastrados de cada uma) e por nome. */
 export function listPipelines(db: DatabaseSync, opts: { includeArchived?: boolean } = {}): Pipeline[] {
   const rows = many<Pipeline>(
     db,
-    `SELECT id, name, type, icon, color, position, archived_at, card_fields, detail_layout, company_name, version FROM pipeline
-     WHERE deleted_at IS NULL ${opts.includeArchived ? "" : "AND archived_at IS NULL"}`,
+    `SELECT p.id, p.name, p.type, p.icon, p.color, p.position, p.archived_at, p.card_fields, p.detail_layout, p.company_name, p.version,
+       t.id AS card_type_id, t.name AS card_type_name, t.gender AS card_type_gender
+     FROM pipeline p LEFT JOIN card_type t ON t.id = p.card_type_id AND t.deleted_at IS NULL
+     WHERE p.deleted_at IS NULL ${opts.includeArchived ? "" : "AND p.archived_at IS NULL"}`,
   );
-  return rows.sort((a, b) => PIPELINE_TYPE_ORDER.indexOf(a.type) - PIPELINE_TYPE_ORDER.indexOf(b.type) || a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }));
+  const cmp = (x: string, y: string) => x.localeCompare(y, "pt-BR", { sensitivity: "base" });
+  return rows.sort(
+    (a, b) =>
+      PIPELINE_TYPE_ORDER.indexOf(a.type) - PIPELINE_TYPE_ORDER.indexOf(b.type) ||
+      Number(!!a.card_type_id) - Number(!!b.card_type_id) ||
+      cmp(a.card_type_name ?? "", b.card_type_name ?? "") ||
+      cmp(a.name, b.name),
+  );
 }
 
 export function listStages(db: DatabaseSync, pipelineId: string): Stage[] {
@@ -70,11 +86,16 @@ export function listStages(db: DatabaseSync, pipelineId: string): Stage[] {
   );
 }
 
-/** Tipos com pelo menos um funil ativo - controla as opções do botão "+" (spec 01, seção 3). */
+/**
+ * Tipos padrão com pelo menos um funil ativo SEM tipo cadastrado - controla as
+ * opções Negócio/Ticket/Etapa do botão "+" (spec 01, seção 3). Os tipos
+ * cadastrados entram no "+" pela lista de funis.
+ */
 export function activePipelineTypes(db: DatabaseSync): PipelineType[] {
   return many<{ type: PipelineType }>(
     db,
-    "SELECT DISTINCT type FROM pipeline WHERE deleted_at IS NULL AND archived_at IS NULL",
+    `SELECT DISTINCT p.type FROM pipeline p LEFT JOIN card_type t ON t.id = p.card_type_id AND t.deleted_at IS NULL
+     WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND t.id IS NULL`,
   ).map((r) => r.type);
 }
 
@@ -83,10 +104,12 @@ export function createPipeline(db: DatabaseSync, ctx: DbContext, input: NewPipel
   if (!name) throw new Error("Informe o nome do funil.");
   if (input.stages.length === 0) throw new Error("O funil precisa de pelo menos uma etapa.");
   return withTransaction(db, () => {
+    if (input.cardTypeId) assertFunnelTypeFor(db, input.cardTypeId, input.type);
     const last = one<{ p: number | null }>(db, "SELECT MAX(position) AS p FROM pipeline WHERE deleted_at IS NULL");
     const pipelineId = insertRow(db, ctx, "pipeline", {
       name,
       type: input.type,
+      ...(input.cardTypeId ? { card_type_id: input.cardTypeId } : {}),
       icon: input.icon ?? null,
       color: input.color ?? null,
       position: (last?.p ?? -1) + 1,
@@ -107,7 +130,10 @@ export function createPipeline(db: DatabaseSync, ctx: DbContext, input: NewPipel
   });
 }
 
-/** O tipo não é editável depois de criado (spec 01, P5). */
+/**
+ * O tipo padrão não é editável depois de criado (spec 01, P5). O tipo
+ * cadastrado pode trocar por outro de mesma base (ou nenhum): só muda o nome.
+ */
 export function updatePipeline(
   db: DatabaseSync,
   ctx: DbContext,
@@ -120,9 +146,18 @@ export function updatePipeline(
     cardFields?: string[] | null;
     companyName?: string | null;
     detailLayout?: DetailItem[] | null;
+    cardTypeId?: string | null;
   },
 ): void {
   const data: Record<string, string | null> = {};
+  if (patch.cardTypeId !== undefined) {
+    if (patch.cardTypeId) {
+      const p = one<{ type: PipelineType }>(db, "SELECT type FROM pipeline WHERE id = ? AND deleted_at IS NULL", id);
+      if (!p) throw new Error("Funil não encontrado.");
+      assertFunnelTypeFor(db, patch.cardTypeId, p.type);
+    }
+    data.card_type_id = patch.cardTypeId || null;
+  }
   if (patch.name !== undefined) {
     const name = patch.name.trim();
     if (!name) throw new Error("Informe o nome do funil.");

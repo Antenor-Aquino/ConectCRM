@@ -33,6 +33,7 @@ import * as contactMsg from "../db/contactMessages";
 import type { RecurrenceRule } from "../lib/recurrence";
 import * as notes from "../db/notes";
 import * as pipelines from "../db/pipelines";
+import * as funnelTypes from "../db/funnelTypes";
 import * as products from "../db/products";
 import * as reports from "../db/reports";
 import * as similar from "../db/similar";
@@ -181,6 +182,20 @@ export const methods = {
   "pipelines.update": (db: DatabaseSync, ctx: DbContext, p: Id & { patch: Parameters<typeof pipelines.updatePipeline>[3] }) =>
     pipelines.updatePipeline(db, ctx, p.id, p.patch),
   "pipelines.delete": (db: DatabaseSync, ctx: DbContext, p: Id) => pipelines.deletePipeline(db, ctx, p.id),
+  // Tipos de funil cadastrados (spec 01, seção 2.2): só administrador altera.
+  "funnelTypes.list": (db: DatabaseSync) => funnelTypes.listFunnelTypes(db),
+  "funnelTypes.create": (db: DatabaseSync, ctx: DbContext, p: funnelTypes.FunnelTypeInput) => {
+    assertRole(db, ctx, ADMIN, "tipos de funil");
+    return funnelTypes.createFunnelType(db, ctx, p);
+  },
+  "funnelTypes.update": (db: DatabaseSync, ctx: DbContext, p: Id & { patch: Partial<funnelTypes.FunnelTypeInput> }) => {
+    assertRole(db, ctx, ADMIN, "tipos de funil");
+    funnelTypes.updateFunnelType(db, ctx, p.id, p.patch);
+  },
+  "funnelTypes.delete": (db: DatabaseSync, ctx: DbContext, p: Id) => {
+    assertRole(db, ctx, ADMIN, "tipos de funil");
+    return funnelTypes.deleteFunnelType(db, ctx, p.id);
+  },
   "stages.list": (db: DatabaseSync, _c: DbContext, p: { pipelineId: string }) => pipelines.listStages(db, p.pipelineId),
   "stages.save": (db: DatabaseSync, ctx: DbContext, p: { pipelineId: string; stages: stages.StageDraft[]; moveTo?: Record<string, string> }) =>
     stages.saveStages(db, ctx, p.pipelineId, p.stages, p.moveTo),

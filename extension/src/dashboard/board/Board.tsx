@@ -25,7 +25,7 @@ import type { BoardColumn, BoardSort, BoardStatusFilter, BoardView, DealStatus }
 import type { BulkResult } from "../../db/bulkCards";
 import type { DealKind, Pipeline, PipelineType } from "../../db/pipelines";
 import type { Tag } from "../../db/tags";
-import { CARD_TEXT, OUTCOME_TEXT, PIPELINE_TYPE_LABEL } from "../../lib/cardTypes";
+import { OUTCOME_TEXT, PIPELINE_TYPE_LABEL, cardText, categoryLabel } from "../../lib/cardTypes";
 import { formatCents } from "../../lib/format";
 import { useSession } from "../session";
 import { Popover } from "../ui/Popover";
@@ -251,7 +251,7 @@ export function Board({
   // Com alguma etapa recolhida, o botão geral expande todas; sem nenhuma, recolhe todas.
   const anyCollapsed = columns.some((c) => collapsed.has(c.id));
   // Filtro lembrado por usuário, o mesmo em todos os funis (tags por tipo de cartão).
-  const kind = CARD_TEXT[pipeline.type].kind;
+  const kind = cardText(pipeline).kind;
   const filterKey = `conectcrm-board-filter-${user.id}`;
   const [filter, setFilter] = useState<BoardFilter>(() => loadFilter(filterKey, `${filterKey}-${pipeline.id}`, kind));
   const [loadedKey, setLoadedKey] = useState(filterKey);
@@ -470,7 +470,7 @@ export function Board({
           ))}
         </div>
         <h1 className="truncate text-theme-xl font-semibold text-gray-800 dark:text-white/90">{pipeline.name}</h1>
-        <TaBadge color={TYPE_BADGE[pipeline.type]} label={PIPELINE_TYPE_LABEL[pipeline.type]} />
+        <TaBadge color={TYPE_BADGE[pipeline.type]} label={categoryLabel(pipeline)} />
         <div className="ml-auto flex items-center gap-1">
           <button
             type="button"
@@ -799,7 +799,7 @@ export function Board({
                   {sort === "manual" && drop?.stageId === col.id && drop.beforeId === null && drag && <div className="h-1 rounded bg-brand-400" />}
                   <button
                     type="button"
-                    title={`Novo ${CARD_TEXT[pipeline.type].noun} em ${col.name}`}
+                    title={`${cardText(pipeline).newTitle} em ${col.name}`}
                     onClick={() => onCreateCard(col.id)}
                     className="flex h-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-gray-300 text-gray-400 hover:border-brand-300 hover:text-brand-500 dark:border-gray-700"
                   >

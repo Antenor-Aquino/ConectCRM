@@ -57,6 +57,50 @@ No banco o status é sempre `open` / `won` / `lost`; só os termos mudam:
   (o desfecho é marcado pelos botões): operacional termina em "Em
   validação", projeto em "Entrega".
 
+### 2.2 Tipos de funil cadastrados (0.2.190)
+
+Além dos três tipos padrão, o administrador cadastra outros em
+**Configurações → Tipos de funil** (ex.: *Licitação*, *Chamado*, *Obra*,
+*Ordem de serviço*). Todo tipo cadastrado tem **por base** um dos três padrão
+e funciona igual a ele: campos próprios (valor e produtos; descrição e SLA;
+início e prazo), número de ticket, desfecho (Ganho/Perdido, Resolvido/Não
+resolvido, Concluído/Não concluído), tags, campos personalizados, relatórios,
+financeiro (Gestão Financeira, cobrança, nota fiscal) e permissões. **Muda só
+o nome do cartão** nas telas.
+
+- **Cadastro:** nome do cartão no singular (até 40 caracteres), artigo
+  (*a* → "Nova licitação"; *o* → "Novo chamado") e o tipo padrão de base. O
+  nome não se repete (sem diferenciar acento e maiúsculas) e não pode ser o de
+  um tipo padrão (Comercial, Operacional, Projeto, negócio, ticket, etapa).
+  A tela mostra a prévia ("Nova ordem de serviço · desfecho: Resolvido /
+  Não resolvido").
+- **Quem altera:** só administradores (os demais veem a lista).
+- **Base:** só muda enquanto nenhum funil usa o tipo.
+- **Excluir:** vai para a lixeira; tipo usado por algum funil (mesmo
+  arquivado) não pode ser excluído — troque antes o tipo desses funis.
+- **Novo funil:** o campo *Tipo* lista os três padrão e, dentro de cada um,
+  os tipos cadastrados com essa base ("Licitação — com base em Comercial").
+- **Editar funil:** o tipo padrão continua fixo (P5); o funil pode trocar
+  entre os tipos cadastrados de **mesma base** (ou voltar ao padrão). Só os
+  textos mudam; cartões, campos e histórico ficam como estão.
+- **Textos:** no funil de um tipo cadastrado, o formulário é "Nova
+  licitação", o título "Título da licitação", o "+" da coluna "Nova
+  licitação em …" e o selo do quadro mostra "Licitação". Siglas (ex.: "OS")
+  ficam como foram escritas.
+- **Lista de funis:** agrupada por tipo — cada tipo padrão seguido dos tipos
+  cadastrados com essa base, com a base ao lado do nome do grupo.
+- **Botão "+"** (seção 3) e **popup do WhatsApp:** uma opção por tipo
+  cadastrado com funil ativo, com a base entre parênteses ("Licitação
+  (Comercial)"). A opção padrão (ex.: "Negócio (Comercial)") só aparece se
+  houver funil ativo **sem** tipo cadastrado. O formulário lista só os funis
+  do tipo escolhido.
+- **Mudar de funil, lote e importação** seguem a base: entre funis de mesma
+  base o cartão não muda de tipo (campos e tags são os mesmos).
+
+Modelo de dados: tabela `card_type` (nome, gênero, `base_type`) e
+`pipeline.card_type_id` (migration 0053). `pipeline.type` e `deal.kind`
+continuam sendo os da base, então consultas, relatórios e regras não mudam.
+
 ## 3. Botão "+" (cadastro rápido)
 
 Os cartões aparecem com o tipo do funil: **Negócio (Comercial)**, **Ticket
