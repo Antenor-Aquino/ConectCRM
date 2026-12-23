@@ -5,7 +5,7 @@ contatos, organizações e relatórios, com os dados no próprio computador.
 
 - Planejamento: [`PLANEJAMENTO.md`](PLANEJAMENTO.md)
 - Especificações por módulo: [`especificacoes/`](especificacoes)
-- Regras de negócio consolidadas (RNs, tabelas de decisão, cenários BDD, estados): [`especificacoes/29-regras-de-negocio.md`](especificacoes/29-regras-de-negocio.md)
+- Regras de negócio consolidadas (RNs, tabelas de decisão, cenários BDD, estados): [`especificacoes/29-regras-de-negocio.md`](especificacoes/29-regras-de-negocio.md); versão ilustrada (mapa mental e fluxogramas): [`29-regras-de-negocio-ilustrado.html`](especificacoes/29-regras-de-negocio-ilustrado.html) e [PDF](especificacoes/29-regras-de-negocio-ilustrado.pdf)
 - Fonte do wa-pipedrive (referência para portar recursos): [`referencia/wa-pipedrive/`](referencia/wa-pipedrive)
 
 ## Estrutura
