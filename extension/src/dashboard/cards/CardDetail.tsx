@@ -44,7 +44,7 @@ import type { CardCounts } from "../../db/cardCounts";
 import type { CardFinance } from "../../db/finance";
 import type { HistoryEvent, HistoryRef } from "../../db/cardHistory";
 import type { Pipeline, Stage } from "../../db/pipelines";
-import { CARD_TEXT, OUTCOME_TEXT } from "../../lib/cardTypes";
+import { OUTCOME_TEXT, cardText } from "../../lib/cardTypes";
 import { formatCents, formatDateTime, formatPhone, fromDateInput, toDateInput } from "../../lib/format";
 import { Combobox, type ComboItem } from "../ui/Combobox";
 import { FieldInput } from "../ui/CustomFieldsForm";
@@ -127,7 +127,7 @@ function CardDetailInner({
   onGoToCard: onGoToCardRaw,
   nav: navRaw,
 }: CardDetailProps) {
-  const text = CARD_TEXT[pipeline.type];
+  const text = cardText(pipeline);
   const showChatwoot = useChatwootButton(pipeline.id, pipeline.type);
   const [card, setCard] = useState<CardData | null>(null);
   const [stages, setStages] = useState<Stage[]>([]);

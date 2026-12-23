@@ -68,6 +68,7 @@ export const DATA_TABLES = [
   "annotation_item",
   "annotation_label",
   "annotation_label_link",
+  "card_type",
 ] as const;
 export type DataTable = (typeof DATA_TABLES)[number];
 

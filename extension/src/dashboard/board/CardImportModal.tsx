@@ -11,7 +11,7 @@ import type { CustomField } from "../../db/customFields";
 import type { DealStatus } from "../../db/deals";
 import type { ImportSummary } from "../../db/importer";
 import type { Pipeline, Stage } from "../../db/pipelines";
-import { CARD_TEXT, OUTCOME_TEXT } from "../../lib/cardTypes";
+import { OUTCOME_TEXT, cardText } from "../../lib/cardTypes";
 import { errorText } from "../../lib/errors";
 import { importKey, splitList } from "../../lib/importParse";
 import { downloadSpreadsheet, guessMapping, readSpreadsheet } from "../../lib/spreadsheet";
@@ -50,7 +50,7 @@ const STATUS_ALIASES: Record<DealStatus, string[]> = {
 };
 
 function baseFields(pipeline: Pipeline): Field[] {
-  const text = CARD_TEXT[pipeline.type];
+  const text = cardText(pipeline);
   const kindFields: Field[] =
     pipeline.type === "comercial"
       ? [
@@ -90,7 +90,7 @@ function baseFields(pipeline: Pipeline): Field[] {
 
 export function CardImportModal({ pipeline, onClose, onImported }: { pipeline: Pipeline; onClose: () => void; onImported: () => void }) {
   const { users } = useSession();
-  const kind = CARD_TEXT[pipeline.type].kind;
+  const kind = cardText(pipeline).kind;
   const outcome = OUTCOME_TEXT[pipeline.type];
   const [stages, setStages] = useState<Stage[]>([]);
   const [custom, setCustom] = useState<CustomField[]>([]);
@@ -280,7 +280,7 @@ export function CardImportModal({ pipeline, onClose, onImported }: { pipeline: P
     const headers = fields.map((f) => f.label);
     const example = fields.map((f) =>
       f.key === "title"
-        ? CARD_TEXT[pipeline.type].titlePlaceholder.replace(/^Ex[.:]+\s*/, "")
+        ? cardText(pipeline).titlePlaceholder.replace(/^Ex[.:]+\s*/, "")
         : f.key === "stage"
           ? (stages[0]?.name ?? "")
           : f.key === "status"
@@ -356,7 +356,7 @@ export function CardImportModal({ pipeline, onClose, onImported }: { pipeline: P
               </p>
               <label className="mb-3 flex items-center gap-2 text-theme-sm">
                 <span className="w-56 shrink-0 text-gray-700 dark:text-gray-300">
-                  {CARD_TEXT[pipeline.type].stageLabel} para linhas sem etapa ou não reconhecidas
+                  {cardText(pipeline).stageLabel} para linhas sem etapa ou não reconhecidas
                 </span>
                 <TaSelect value={defaultStageId} onChange={(e) => setDefaultStageId(e.target.value)} data-default-stage>
                   {stages.map((s) => (

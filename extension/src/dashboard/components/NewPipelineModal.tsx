@@ -7,6 +7,8 @@ import { DragHandle, moveItem, useDragSort } from "../ui/dragSort";
 import { GuardedModal } from "../ui/GuardedModal";
 import { call } from "../../rpc/client";
 import type { PipelineType } from "../../db/pipelines";
+import type { FunnelType } from "../../db/funnelTypes";
+import { PIPELINE_TYPE_LABEL, PIPELINE_TYPE_ORDER } from "../../lib/cardTypes";
 import { colorLabel } from "../../lib/colors";
 import { errorText } from "../../lib/errors";
 import { StagesPreview } from "../ui/StageSelect";
@@ -18,6 +20,12 @@ const DEFAULT_STAGES: Record<PipelineType, string[]> = {
   // Sem etapa "Resolvido"/"Concluído": o desfecho é marcado pelos botões do cartão.
   operacional: ["Novo ticket", "Em atendimento", "Aguardando cliente", "Em validação"],
   projeto: ["A fazer", "Em andamento", "Em revisão", "Entrega"],
+};
+
+const BASE_OPTION: Record<PipelineType, string> = {
+  comercial: "Comercial — negócios",
+  operacional: "Operacional — tickets",
+  projeto: "Projeto — etapas de projeto",
 };
 
 interface DraftStage {
@@ -42,6 +50,9 @@ export function NewPipelineModal({
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<PipelineType>("comercial");
+  // Tipo cadastrado (spec 01, seção 2.2) com base em `type`; null = o tipo padrão.
+  const [cardTypeId, setCardTypeId] = useState<string | null>(null);
+  const [funnelTypes, setFunnelTypes] = useState<FunnelType[]>([]);
   const [stages, setStages] = useState<DraftStage[]>(defaultsFor("comercial"));
   const drag = useDragSort({ onMove: (from, to) => setStages((l) => moveItem(l, l.findIndex((x) => x.uid === from), l.findIndex((x) => x.uid === to))) });
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +62,8 @@ export function NewPipelineModal({
     if (isOpen) {
       setName("");
       setType("comercial");
+      setCardTypeId(null);
+      void call("funnelTypes.list").then(setFunnelTypes).catch(() => setFunnelTypes([]));
       setStages(defaultsFor("comercial"));
       setError(null);
     }
@@ -62,7 +75,7 @@ export function NewPipelineModal({
   async function save() {
     setSaving(true);
     try {
-      const id = await call("pipelines.create", { name, type, stages: stages.map(({ name: n, color }) => ({ name: n, color })) });
+      const id = await call("pipelines.create", { name, type, cardTypeId, stages: stages.map(({ name: n, color }) => ({ name: n, color })) });
       onCreated(id);
     } catch (err) {
       setError(errorText(err));
@@ -81,18 +94,34 @@ export function NewPipelineModal({
         <label className="block">
           <span className="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Tipo *</span>
           <TaSelect
-            value={type}
+            data-new-pipeline-type
+            value={cardTypeId ? `tipo:${cardTypeId}` : type}
             onChange={(e) => {
-              const t = e.target.value as PipelineType;
+              const v = e.target.value;
+              const custom = v.startsWith("tipo:") ? funnelTypes.find((t) => t.id === v.slice(5)) : undefined;
+              const t = custom ? custom.base_type : (v as PipelineType);
+              setCardTypeId(custom?.id ?? null);
+              if (t !== type) setStages(defaultsFor(t));
               setType(t);
-              setStages(defaultsFor(t));
             }}
           >
-            <option value="comercial">Comercial — negócios</option>
-            <option value="operacional">Operacional — tickets</option>
-            <option value="projeto">Projeto — etapas de projeto</option>
+            {PIPELINE_TYPE_ORDER.map((t) => {
+              const customs = funnelTypes.filter((f) => f.base_type === t);
+              return (
+                <optgroup key={t} label={PIPELINE_TYPE_LABEL[t]}>
+                  <option value={t}>{BASE_OPTION[t]}</option>
+                  {customs.map((c) => (
+                    <option key={c.id} value={`tipo:${c.id}`}>
+                      {c.name} — com base em {PIPELINE_TYPE_LABEL[t]}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
           </TaSelect>
-          <span className="mt-1 block text-theme-xs text-gray-500">O tipo não pode ser alterado depois.</span>
+          <span className="mt-1 block text-theme-xs text-gray-500">
+            O tipo padrão não pode ser alterado depois. Outros tipos (ex.: Licitação, Chamado, Obra) são cadastrados em Configurações → Tipos de funil.
+          </span>
         </label>
         <div>
           <span className="mb-1.5 block text-theme-sm font-medium text-gray-700 dark:text-gray-300">Etapas</span>

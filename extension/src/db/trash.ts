@@ -69,6 +69,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   todo_task: "Tarefa (To Do)",
   annotation: "Anotação",
   annotation_label: "Marcador de anotações",
+  card_type: "Tipo de funil",
 };
 const KIND_LABEL: Record<string, string> = { deal: "Negócio", ticket: "Ticket", project: "Projeto" };
 
@@ -150,6 +151,7 @@ export function describe(db: DatabaseSync, entity: string, id: string): { title:
     case "product_category":
     case "tag":
     case "pipeline":
+    case "card_type":
     case "team":
     case "document_type":
     case "document":
