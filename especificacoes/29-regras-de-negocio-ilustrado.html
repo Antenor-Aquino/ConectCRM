@@ -58,9 +58,35 @@
   .gold .ic { font-size: 22px; }
   .gold b { display: block; margin: 4px 0 2px; }
   .gold span { font-size: 14px; color: var(--muted); }
+  .mm { position: relative; display: grid; gap: 22px 26px; grid-template-columns: 1fr 1fr 1fr;
+    grid-template-areas: "a b c" "d h e" "f g i"; align-items: center; padding: 10px 0; }
+  .mm-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+  .mm-node { position: relative; z-index: 1; background: #fff; border: 2px solid var(--c); border-radius: 16px; overflow: hidden; box-shadow: 0 4px 14px rgba(16,24,40,.07); }
+  .mm-head { background: var(--c); color: #fff; font-weight: 700; font-size: 16px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
+  .mm-head small { margin-left: auto; font-weight: 600; font-size: 11.5px; background: rgba(255,255,255,.22); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .mm-ic { font-size: 18px; }
+  .mm-node ul { margin: 0; padding: 10px 14px 12px; list-style: none; }
+  .mm-node li { font-size: 14px; padding: 5px 0 5px 16px; position: relative; border-bottom: 1px dashed var(--line); }
+  .mm-node li:last-child { border-bottom: 0; }
+  .mm-node li::before { content: ""; position: absolute; left: 0; top: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+  .mm-node li i { font-style: normal; font-size: 11px; color: var(--c); font-weight: 700; margin-left: 4px; white-space: nowrap; }
+  .mm-hub { position: relative; z-index: 1; display: grid; place-items: center; }
+  .mm-hub-in { width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7a8cff, #465fff 55%, #2a3cc7);
+    color: #fff; display: grid; place-content: center; text-align: center; box-shadow: 0 10px 30px rgba(70,95,255,.35); border: 6px solid #fff; outline: 2px solid #c7cfff; }
+  .mm-hub-t { font-size: 26px; font-weight: 800; letter-spacing: -.3px; }
+  .mm-hub-s { font-size: 16px; opacity: .95; }
+  .mm-hub-n { font-size: 12px; margin-top: 8px; background: rgba(255,255,255,.18); padding: 3px 10px; border-radius: 999px; }
+  @media (max-width: 900px) { .mm { grid-template-columns: 1fr; grid-template-areas: "h" "a" "b" "c" "d" "e" "f" "g" "i"; } .mm-lines { display: none; } }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
   @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } header h1 { font-size: 24px; } }
   @media print {
+    .mm { grid-template-columns: 1fr 1fr 1fr !important; grid-template-areas: "a b c" "d h e" "f g i" !important; gap: 8px 10px; padding: 0; }
+    .mm-lines { display: none !important; }
+    .mm-head { font-size: 12.5px; padding: 5px 10px; } .mm-head small { font-size: 9.5px; } .mm-ic { font-size: 13px; }
+    .mm-node { box-shadow: none; border-radius: 10px; } .mm-node ul { padding: 4px 10px 6px; }
+    .mm-node li { font-size: 10px; padding: 2px 0 2px 12px; } .mm-node li::before { top: 7px; width: 5px; height: 5px; } .mm-node li i { font-size: 8.5px; }
+    .mm-hub-in { width: 140px; height: 140px; border-width: 4px; } .mm-hub-t { font-size: 18px; } .mm-hub-s { font-size: 12px; } .mm-hub-n { font-size: 9px; }
+    #mapa { break-before: page; break-after: page; } #mapa .lead { margin-bottom: 6px; }
     nav { display: none; } header { padding: 18px 20px; }
     .grid { grid-template-columns: 1fr 1fr; }
     .card { break-inside: avoid; padding: 12px; }
@@ -111,67 +137,115 @@
 
 <section id="mapa">
   <h2><span class="num">1</span>Mapa mental dos módulos</h2>
-  <p class="lead">Os nove grupos de regras do catálogo (seção 4 da especificação) e o essencial de cada um.</p>
-  <div class="card wide"><div class="diagram"><pre class="mermaid">
-mindmap
-  root((ConectCRM<br>Regras de negócio))
-    Usuários e acesso
-      1º usuário é admin
-      Sempre 1 admin ativo
-      PIN 4 a 6 dígitos com hash
-      Licença por instalação
-      Produção e Teste separados
-      Admin esconde menus
-    Funis e cartões
-      Tipo do funil é fixo
-        Comercial = Negócio
-        Operacional = Ticket
-        Projeto = Etapa
-      Aberto Pendente Ganho Perdido
-      Arquivar não é excluir
-      Ações em lote por cartão
-      Um pagador por cartão
-    Atividades
-      Início obrigatório
-      Atrasada regra única
-      Recorrência 60 dias
-      Vários lembretes
-      WhatsApp para o contato
-    Contatos e organizações
-      CPF e CNPJ únicos
-      Contato privado
-      Nome parecido acima de 70%
-      Mesclar sem lixeira
-      Campos e tags por entidade
-    Documentos e notas
-      Classificação obrigatória
-      Até 25 MB e SHA-256
-      Vínculos automáticos
-      Documento restrito
-      To Do e Anotações pessoais
-    Financeiro GF
-      Dinheiro mora na GF
-      Registrar ao fechar
-      Cartão com financeiro só arquiva
-      CRM manda no cadastro
-    Faturamento
-      NFS-e com pendências que bloqueiam
-      DPS reservada no rascunho
-      Certificado só no Fiscal
-      InfinitePay baixa manual
-      Inter consulta a cada 30 min
-    Integrações
-      Radar só avança
-      Calendly a cada 5 min
-      Pipedrive não apaga dados
-      Chatwoot sem e-mail inicial
-    Lixeira backup e IA
-      Tudo vai para a lixeira
-      Prazo padrão 30 dias
-      Backup diário em Produção
-      IA nunca recebe o banco
-      Até 3 ações com clique
-  </pre></div></div>
+  <p class="lead">Os grupos de regras do catálogo (seção 4 da especificação), com o essencial de cada um e a regra de origem.</p>
+  <div class="mm" id="mm">
+    <svg class="mm-lines" id="mm-lines" aria-hidden="true"></svg>
+
+    <div class="mm-node" style="--c:#465fff; grid-area: a">
+      <div class="mm-head"><span class="mm-ic">👤</span>Usuários e acesso<small>RN-001 a 008</small></div>
+      <ul>
+        <li>1º usuário é sempre administrador <i>001</i></li>
+        <li>Nunca fica sem 1 admin ativo <i>002</i></li>
+        <li>PIN de 4 a 6 dígitos, guardado só como hash <i>004</i></li>
+        <li>Licença por instalação (teste de 7 dias) <i>005</i></li>
+        <li>Produção e Teste com bancos separados <i>006</i></li>
+        <li>Admin esconde menus para todos <i>007</i></li>
+      </ul>
+    </div>
+
+    <div class="mm-node" style="--c:#7a5af8; grid-area: b">
+      <div class="mm-head"><span class="mm-ic">📋</span>Funis e cartões<small>RN-010 a 028</small></div>
+      <ul>
+        <li>Tipo do funil é fixo: <b>Negócio</b> · <b>Ticket</b> · <b>Etapa</b> <i>010</i></li>
+        <li>Aberto → Pendente → Ganho / Perdido <i>020</i></li>
+        <li>Arquivar não é excluir <i>021</i></li>
+        <li>Vendedor atribui só a si; gestor, à equipe <i>015</i></li>
+        <li>Valor = soma dos produtos <i>016</i></li>
+        <li>Um pagador por cartão <i>024</i></li>
+        <li>Lote: cada cartão na sua transação <i>023</i></li>
+      </ul>
+    </div>
+
+    <div class="mm-node" style="--c:#0ba5ec; grid-area: c">
+      <div class="mm-head"><span class="mm-ic">⏰</span>Atividades e lembretes<small>RN-030 a 041</small></div>
+      <ul>
+        <li>Finalização nunca antes do início <i>030</i></li>
+        <li>Atrasada: uma regra única em todo o sistema <i>031</i></li>
+        <li>Recorrência gera 60 dias à frente <i>034</i></li>
+        <li>Vários lembretes; entrega única por canal <i>037–038</i></li>
+        <li>Silêncio 20h–7h; retentativas 5/15/60 min <i>038–039</i></li>
+        <li>WhatsApp para o contato editável até o envio <i>040</i></li>
+      </ul>
+    </div>
+
+    <div class="mm-node" style="--c:#ee46bc; grid-area: d">
+      <div class="mm-head"><span class="mm-ic">🏢</span>Contatos e organizações<small>RN-050 a 058</small></div>
+      <ul>
+        <li>CPF e CNPJ válidos e únicos <i>050, 052</i></li>
+        <li>CNPJ preenche só os campos vazios <i>052</i></li>
+        <li>Contato privado: dono, criador e admin <i>051</i></li>
+        <li>Nome &gt; 70% parecido pede confirmação <i>054</i></li>
+        <li>Mesclar: quem sai não vai para a lixeira <i>056</i></li>
+        <li>Campos e tags por tipo de cadastro <i>057–058</i></li>
+      </ul>
+    </div>
+
+    <div class="mm-hub" style="grid-area: h">
+      <div class="mm-hub-in">
+        <div class="mm-hub-t">ConectCRM</div>
+        <div class="mm-hub-s">Regras de negócio</div>
+        <div class="mm-hub-n">107 RNs · 8 TDs · 6 estados</div>
+      </div>
+    </div>
+
+    <div class="mm-node" style="--c:#f79009; grid-area: e">
+      <div class="mm-head"><span class="mm-ic">💰</span>Financeiro e faturamento<small>RN-070 a 086</small></div>
+      <ul>
+        <li>O dinheiro mora na Gestão Financeira <i>070</i></li>
+        <li>Ao fechar: "Registrar no financeiro?" <i>072</i></li>
+        <li>Cartão com financeiro só se arquiva <i>071</i></li>
+        <li>NFS-e: pendências bloqueiam a emissão <i>081</i></li>
+        <li>Certificado nunca passa pelo CRM <i>084</i></li>
+        <li>InfinitePay: baixa manual · Inter: consulta 30 min <i>085–086</i></li>
+      </ul>
+    </div>
+
+    <div class="mm-node" style="--c:#12b76a; grid-area: f">
+      <div class="mm-head"><span class="mm-ic">📁</span>Documentos e notas<small>RN-060 a 066</small></div>
+      <ul>
+        <li>Classificação obrigatória; até 25 MB <i>060</i></li>
+        <li>Arquivo repetido (SHA-256) é reaproveitado <i>060</i></li>
+        <li>Vínculos automáticos pelo que está na tela <i>061</i></li>
+        <li>Documento restrito <i>062</i></li>
+        <li>Rascunho não salvo pede confirmação <i>064</i></li>
+        <li>To Do e Anotações são pessoais <i>065–066</i></li>
+      </ul>
+    </div>
+
+    <div class="mm-node" style="--c:#06aed4; grid-area: g">
+      <div class="mm-head"><span class="mm-ic">🔌</span>Integrações<small>RN-090 a 093</small></div>
+      <ul>
+        <li>Radar: só lê, só avança, deixa Pendente <i>090</i></li>
+        <li>Cartão fechado ou excluído à mão não muda <i>090</i></li>
+        <li>Calendly: 1 atividade por agendamento <i>041</i></li>
+        <li>Pipedrive: campo vazio não apaga dado <i>091</i></li>
+        <li>Chatwoot: abre ticket sem disparar e-mail <i>092</i></li>
+        <li>Popup do WhatsApp: mesmas permissões <i>093</i></li>
+      </ul>
+    </div>
+
+    <div class="mm-node" style="--c:#f04438; grid-area: i">
+      <div class="mm-head"><span class="mm-ic">🛟</span>Lixeira, backup e IA<small>RN-100 a 107</small></div>
+      <ul>
+        <li>Toda exclusão vai para a lixeira, com dependentes <i>100</i></li>
+        <li>Restaura só o que excluiu (admin: tudo) <i>101</i></li>
+        <li>Prazo padrão 30 dias (1 a 365) <i>102</i></li>
+        <li>Backup diário em Produção; mantém 7 dias <i>103</i></li>
+        <li>IA nunca recebe o banco <i>105</i></li>
+        <li>Até 3 ações, só com clique <i>105</i></li>
+      </ul>
+    </div>
+  </div>
 </section>
 
 <section id="acesso">
@@ -4264,6 +4338,25 @@ globalThis["mermaid"] = globalThis.__esbuild_esm_mermaid_nm["mermaid"].default;
       noteBorderColor: "#f79009"
     }
   });
+</script>
+<script>
+  (function () {
+    function draw() {
+      var mm = document.getElementById("mm"), svg = document.getElementById("mm-lines");
+      if (!mm || !svg) return;
+      var box = mm.getBoundingClientRect(), hub = mm.querySelector(".mm-hub-in").getBoundingClientRect();
+      var cx = hub.left + hub.width / 2 - box.left, cy = hub.top + hub.height / 2 - box.top, out = "";
+      mm.querySelectorAll(".mm-node").forEach(function (n) {
+        var r = n.getBoundingClientRect(), x = r.left + r.width / 2 - box.left, y = r.top + r.height / 2 - box.top;
+        var c = getComputedStyle(n).getPropertyValue("--c").trim();
+        var mx = (cx + x) / 2;
+        out += '<path d="M' + cx + "," + cy + " C" + mx + "," + cy + " " + mx + "," + y + " " + x + "," + y + '" fill="none" stroke="' + c + '" stroke-width="5" stroke-linecap="round" opacity=".55"/>';
+      });
+      svg.innerHTML = out;
+    }
+    window.addEventListener("load", draw); window.addEventListener("resize", draw);
+    window.addEventListener("beforeprint", draw); setTimeout(draw, 300);
+  })();
 </script>
 </body>
 </html>
