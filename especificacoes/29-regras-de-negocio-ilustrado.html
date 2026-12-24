@@ -77,9 +77,45 @@
   .mm-hub-s { font-size: 16px; opacity: .95; }
   .mm-hub-n { font-size: 12px; margin-top: 8px; background: rgba(255,255,255,.18); padding: 3px 10px; border-radius: 999px; }
   @media (max-width: 900px) { .mm { grid-template-columns: 1fr; grid-template-areas: "h" "a" "b" "c" "d" "e" "f" "g" "i"; } .mm-lines { display: none; } }
+  .siglas { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+  .siglas > div { display: flex; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 13.5px; }
+  .siglas > div > b { flex: none; width: 46px; height: 46px; border-radius: 10px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 16px; }
+  .siglas span { color: var(--muted); } .siglas span b { color: var(--ink); }
+  a.xref, .mm-node li i a { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+  a.xref:hover, .mm-node li i a:hover { color: var(--brand); }
+  .rn-group { margin-top: 22px; }
+  .rn-title { font-size: 15px; margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--c) 10%, #fff); border-left: 5px solid var(--c); display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+  .rn-title span { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--c); }
+  .rn-cols { columns: 2 440px; column-gap: 14px; }
+  .rn { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 12px; background: #fff; border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 12px; overflow: hidden; scroll-margin-top: 70px; }
+  .rn:target { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 45%, transparent); }
+  .rn header, .td header { padding: 9px 12px 6px; font-weight: 700; font-size: 14.5px; display: flex; gap: 8px; align-items: baseline; }
+  .rn header, .td header { background: none; color: var(--ink); }
+  .rn header b, .td header b { flex: none; font-size: 11.5px; color: #fff; background: var(--c, var(--brand)); padding: 2px 7px; border-radius: 6px; }
+  .rn-body { padding: 0 12px 10px; font-size: 13.5px; }
+  .rn-body > ul { margin: 0; padding: 0; list-style: none; }
+  .rn-body > ul > li { padding: 5px 0; border-top: 1px dashed var(--line); }
+  .rn-body > ul > li:first-child { border-top: 0; }
+  .rn-body > ul > li > strong:first-child, .rn-body > ul > li > p > strong:first-child { display: block; font-size: 10.5px; letter-spacing: .5px; text-transform: uppercase; color: var(--c); margin-bottom: 1px; }
+  .rn-body p { margin: 0 0 4px; } .rn-body ul ul { margin: 2px 0; padding-left: 18px; } .rn-body li li { padding: 1px 0; }
+  .rn-body code, .tbl code { background: var(--gray-soft); padding: 0 4px; border-radius: 4px; font-size: 12px; }
+  .rn-body table, .tbl table { border-collapse: collapse; width: 100%; font-size: 12.5px; margin: 6px 0; }
+  .rn-body th, .rn-body td, .tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  .rn-body th, .tbl th { background: var(--gray-soft); }
+  .td-cols { display: grid; gap: 14px; }
+  .td { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; scroll-margin-top: 70px; }
+  .td .tbl { padding: 0 12px 10px; } .td:target { box-shadow: 0 0 0 3px #c7cfff; }
+  .bdd { columns: 2 440px; column-gap: 14px; }
+  .feat { break-inside: avoid-column; }
+  .feat h4 { margin: 6px 0 8px; font-size: 14.5px; color: var(--brand); }
+  .scn { break-inside: avoid; display: inline-block; width: 100%; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; font-size: 13.5px; }
+  .scn > b { display: block; margin-bottom: 4px; } .scn ul { margin: 0; padding-left: 4px; list-style: none; } .scn li { padding: 1px 0; }
+  .scn li strong { color: var(--brand); }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
   @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } header h1 { font-size: 24px; } }
   @media print {
+    .rn-cols, .bdd { columns: 2; } .rn-body { font-size: 10.5px; } .rn header { font-size: 12px; } .scn { font-size: 10.5px; } .tbl table, .rn-body table { font-size: 9.5px; } .rn-title { font-size: 12.5px; }
+    a.xref, .mm-node li i a { border-bottom: 0; }
     .mm { grid-template-columns: 1fr 1fr 1fr !important; grid-template-areas: "a b c" "d h e" "f g i" !important; gap: 8px 10px; padding: 0; }
     .mm-lines { display: none !important; }
     .mm-head { font-size: 12.5px; padding: 5px 10px; } .mm-head small { font-size: 9.5px; } .mm-ic { font-size: 13px; }
@@ -101,21 +137,25 @@
 <header>
   <div class="wrap">
     <h1>ConectCRM — Regras de negócio em mapas e fluxos</h1>
-    <p>Versão ilustrada da especificação <b>29-regras-de-negocio.md</b> (v1.0, 23/12/2026, sistema 0.2.189). Cada diagrama indica as regras (RN) e tabelas de decisão (TD) de origem. Quando houver dúvida, vale o texto da especificação.</p>
-    <div class="chips"><span>Dev</span><span>Tech Lead</span><span>QA</span><span>107 regras</span><span>8 tabelas de decisão</span><span>6 máquinas de estado</span></div>
+    <p>Versão ilustrada da especificação <b>29-regras-de-negocio.md</b> (v1.0, 23/12/2026, sistema 0.2.189). Cada seção traz os diagramas e, logo abaixo, <b>todas as regras (RN) daquele módulo em detalhe</b>. Clique em qualquer código RN ou TD para ir até ele. Quando houver dúvida, vale o texto da especificação.</p>
+    <div class="chips"><span>Dev</span><span>Tech Lead</span><span>QA</span><span>79 regras detalhadas</span><span>8 tabelas de decisão</span><span>6 máquinas de estado</span></div>
   </div>
 </header>
 <nav><div class="wrap">
-  <a href="#ouro">Regras de ouro</a>
+  <a href="#siglas">Siglas</a>
   <a href="#mapa">Mapa mental</a>
-  <a href="#acesso">Quem vê o quê</a>
-  <a href="#cartao">Ciclo do cartão</a>
+  <a href="#acesso">Usuários e permissões</a>
+  <a href="#cartao">Funis e cartões</a>
   <a href="#financeiro">Financeiro</a>
-  <a href="#atividades">Atividades e lembretes</a>
+  <a href="#atividades">Atividades</a>
   <a href="#integracoes">Integrações</a>
-  <a href="#lixeira">Lixeira e documentos</a>
-  <a href="#rotinas">Rotinas automáticas</a>
+  <a href="#lixeira">Cadastros e lixeira</a>
+  <a href="#documentos">Documentos e notas</a>
+  <a href="#rotinas">Rotinas</a>
   <a href="#glossario">Glossário</a>
+  <a href="#apx-td">Tabelas de decisão</a>
+  <a href="#apx-bdd">Cenários de teste</a>
+  <a href="#apx-adr">Decisões técnicas</a>
 </div></nav>
 
 <main>
@@ -125,13 +165,20 @@
   <p class="lead">Se for para lembrar de pouca coisa, lembre destas. Quase todas as outras regras derivam delas.</p>
   <div class="golden">
     <div class="gold"><div class="ic">💻</div><b>Tudo local, sem servidor</b><span>O banco fica no computador (um por ambiente). Rotinas só rodam com o Chrome aberto. (ADR-01, ADR-03)</span></div>
-    <div class="gold"><div class="ic">👥</div><b>Cada papel vê o seu</b><span>Admin vê tudo; gestor, a equipe; vendedor, só o seu. Cartão sem responsável é de todos. (RN-015, TD-001)</span></div>
-    <div class="gold"><div class="ic">💰</div><b>O dinheiro mora na Gestão Financeira</b><span>O CRM só abre o lançamento lá e guarda uma cópia de leitura. (RN-070)</span></div>
-    <div class="gold"><div class="ic">🔒</div><b>Cartão com financeiro não se exclui</b><span>Só se arquiva — nem a lixeira apaga. (RN-071, TD-004)</span></div>
-    <div class="gold"><div class="ic">🗑️</div><b>Nada se perde de uma vez</b><span>Toda exclusão vai para a lixeira com o que depende dela; volta junto. (RN-100)</span></div>
-    <div class="gold"><div class="ic">✋</div><b>A mão do usuário vale mais</b><span>Integrações nunca desfazem o que o usuário decidiu (Radar, Calendly). (RN-090, RN-041)</span></div>
-    <div class="gold"><div class="ic">🧐</div><b>Avisar antes de duplicar</b><span>Nome &gt; 70% parecido, CNPJ, CPF, e-mail ou celular repetidos pedem confirmação. (RN-054, RN-026)</span></div>
-    <div class="gold"><div class="ic">🤖</div><b>A IA não grava sozinha</b><span>Ela escolhe consultas; números vêm do banco; nada é salvo sem clique. (RN-105)</span></div>
+    <div class="gold"><div class="ic">👥</div><b>Cada papel vê o seu</b><span>Admin vê tudo; gestor, a equipe; vendedor, só o seu. Cartão sem responsável é de todos. (<a class="xref" href="#rn-015">RN-015</a>, <a class="xref" href="#td-001">TD-001</a>)</span></div>
+    <div class="gold"><div class="ic">💰</div><b>O dinheiro mora na Gestão Financeira</b><span>O CRM só abre o lançamento lá e guarda uma cópia de leitura. (<a class="xref" href="#rn-070">RN-070</a>)</span></div>
+    <div class="gold"><div class="ic">🔒</div><b>Cartão com financeiro não se exclui</b><span>Só se arquiva — nem a lixeira apaga. (<a class="xref" href="#rn-071">RN-071</a>, <a class="xref" href="#td-004">TD-004</a>)</span></div>
+    <div class="gold"><div class="ic">🗑️</div><b>Nada se perde de uma vez</b><span>Toda exclusão vai para a lixeira com o que depende dela; volta junto. (<a class="xref" href="#rn-100">RN-100</a>)</span></div>
+    <div class="gold"><div class="ic">✋</div><b>A mão do usuário vale mais</b><span>Integrações nunca desfazem o que o usuário decidiu (Radar, Calendly). (<a class="xref" href="#rn-090">RN-090</a>, <a class="xref" href="#rn-041">RN-041</a>)</span></div>
+    <div class="gold"><div class="ic">🧐</div><b>Avisar antes de duplicar</b><span>Nome &gt; 70% parecido, CNPJ, CPF, e-mail ou celular repetidos pedem confirmação. (<a class="xref" href="#rn-054">RN-054</a>, <a class="xref" href="#rn-026">RN-026</a>)</span></div>
+    <div class="gold"><div class="ic">🤖</div><b>A IA não grava sozinha</b><span>Ela escolhe consultas; números vêm do banco; nada é salvo sem clique. (<a class="xref" href="#rn-105">RN-105</a>)</span></div>
+  </div>
+
+  <div class="siglas" id="siglas">
+    <div><b>RN</b><span><b>Regra de Negócio.</b> Uma regra que o sistema obedece, numerada de <a class="xref" href="#rn-001">RN-001</a> a <a class="xref" href="#rn-107">RN-107</a> (79 regras; a numeração pula entre os módulos). Cada uma tem descrição, gatilho (quando vale), exceções, dependências e o que grava no banco.</span></div>
+    <div><b>TD</b><span><b>Tabela de Decisão.</b> Quando uma regra depende de várias condições ao mesmo tempo, a tabela cruza as condições (colunas A, B, C…) e mostra o resultado de cada combinação. Aqui elas aparecem como fluxogramas e, no Apêndice A, em tabela.</span></div>
+    <div><b>BDD</b><span><b>Cenários de comportamento</b> no formato <i>Dado / Quando / Então</i>, usados como roteiro de teste (Apêndice B).</span></div>
+    <div><b>ADR</b><span><b>Registro de Decisão de Arquitetura.</b> Decisões técnicas e limitações conhecidas, com o motivo (Apêndice C).</span></div>
   </div>
 </section>
 
@@ -142,51 +189,51 @@
     <svg class="mm-lines" id="mm-lines" aria-hidden="true"></svg>
 
     <div class="mm-node" style="--c:#465fff; grid-area: a">
-      <div class="mm-head"><span class="mm-ic">👤</span>Usuários e acesso<small>RN-001 a 008</small></div>
+      <div class="mm-head"><span class="mm-ic">👤</span>Usuários e acesso<small><a class="xref" href="#rn-001">RN-001</a> a 008</small></div>
       <ul>
-        <li>1º usuário é sempre administrador <i>001</i></li>
-        <li>Nunca fica sem 1 admin ativo <i>002</i></li>
-        <li>PIN de 4 a 6 dígitos, guardado só como hash <i>004</i></li>
-        <li>Licença por instalação (teste de 7 dias) <i>005</i></li>
-        <li>Produção e Teste com bancos separados <i>006</i></li>
-        <li>Admin esconde menus para todos <i>007</i></li>
+        <li>1º usuário é sempre administrador <i><a href="#rn-001">001</a></i></li>
+        <li>Nunca fica sem 1 admin ativo <i><a href="#rn-002">002</a></i></li>
+        <li>PIN de 4 a 6 dígitos, guardado só como hash <i><a href="#rn-004">004</a></i></li>
+        <li>Licença por instalação (teste de 7 dias) <i><a href="#rn-005">005</a></i></li>
+        <li>Produção e Teste com bancos separados <i><a href="#rn-006">006</a></i></li>
+        <li>Admin esconde menus para todos <i><a href="#rn-007">007</a></i></li>
       </ul>
     </div>
 
     <div class="mm-node" style="--c:#7a5af8; grid-area: b">
-      <div class="mm-head"><span class="mm-ic">📋</span>Funis e cartões<small>RN-010 a 028</small></div>
+      <div class="mm-head"><span class="mm-ic">📋</span>Funis e cartões<small><a class="xref" href="#rn-010">RN-010</a> a 028</small></div>
       <ul>
-        <li>Tipo do funil é fixo: <b>Negócio</b> · <b>Ticket</b> · <b>Etapa</b> <i>010</i></li>
-        <li>Aberto → Pendente → Ganho / Perdido <i>020</i></li>
-        <li>Arquivar não é excluir <i>021</i></li>
-        <li>Vendedor atribui só a si; gestor, à equipe <i>015</i></li>
-        <li>Valor = soma dos produtos <i>016</i></li>
-        <li>Um pagador por cartão <i>024</i></li>
-        <li>Lote: cada cartão na sua transação <i>023</i></li>
+        <li>Tipo do funil é fixo: <b>Negócio</b> · <b>Ticket</b> · <b>Etapa</b> <i><a href="#rn-010">010</a></i></li>
+        <li>Aberto → Pendente → Ganho / Perdido <i><a href="#rn-020">020</a></i></li>
+        <li>Arquivar não é excluir <i><a href="#rn-021">021</a></i></li>
+        <li>Vendedor atribui só a si; gestor, à equipe <i><a href="#rn-015">015</a></i></li>
+        <li>Valor = soma dos produtos <i><a href="#rn-016">016</a></i></li>
+        <li>Um pagador por cartão <i><a href="#rn-024">024</a></i></li>
+        <li>Lote: cada cartão na sua transação <i><a href="#rn-023">023</a></i></li>
       </ul>
     </div>
 
     <div class="mm-node" style="--c:#0ba5ec; grid-area: c">
-      <div class="mm-head"><span class="mm-ic">⏰</span>Atividades e lembretes<small>RN-030 a 041</small></div>
+      <div class="mm-head"><span class="mm-ic">⏰</span>Atividades e lembretes<small><a class="xref" href="#rn-030">RN-030</a> a 041</small></div>
       <ul>
-        <li>Finalização nunca antes do início <i>030</i></li>
-        <li>Atrasada: uma regra única em todo o sistema <i>031</i></li>
-        <li>Recorrência gera 60 dias à frente <i>034</i></li>
-        <li>Vários lembretes; entrega única por canal <i>037–038</i></li>
-        <li>Silêncio 20h–7h; retentativas 5/15/60 min <i>038–039</i></li>
-        <li>WhatsApp para o contato editável até o envio <i>040</i></li>
+        <li>Finalização nunca antes do início <i><a href="#rn-030">030</a></i></li>
+        <li>Atrasada: uma regra única em todo o sistema <i><a href="#rn-031">031</a></i></li>
+        <li>Recorrência gera 60 dias à frente <i><a href="#rn-034">034</a></i></li>
+        <li>Vários lembretes; entrega única por canal <i><a href="#rn-037">037</a>–<a href="#rn-038">038</a></i></li>
+        <li>Silêncio 20h–7h; retentativas 5/15/60 min <i><a href="#rn-038">038</a>–<a href="#rn-039">039</a></i></li>
+        <li>WhatsApp para o contato editável até o envio <i><a href="#rn-040">040</a></i></li>
       </ul>
     </div>
 
     <div class="mm-node" style="--c:#ee46bc; grid-area: d">
-      <div class="mm-head"><span class="mm-ic">🏢</span>Contatos e organizações<small>RN-050 a 058</small></div>
+      <div class="mm-head"><span class="mm-ic">🏢</span>Contatos e organizações<small><a class="xref" href="#rn-050">RN-050</a> a 058</small></div>
       <ul>
-        <li>CPF e CNPJ válidos e únicos <i>050, 052</i></li>
-        <li>CNPJ preenche só os campos vazios <i>052</i></li>
-        <li>Contato privado: dono, criador e admin <i>051</i></li>
-        <li>Nome &gt; 70% parecido pede confirmação <i>054</i></li>
-        <li>Mesclar: quem sai não vai para a lixeira <i>056</i></li>
-        <li>Campos e tags por tipo de cadastro <i>057–058</i></li>
+        <li>CPF e CNPJ válidos e únicos <i><a href="#rn-050">050</a>, <a href="#rn-052">052</a></i></li>
+        <li>CNPJ preenche só os campos vazios <i><a href="#rn-052">052</a></i></li>
+        <li>Contato privado: dono, criador e admin <i><a href="#rn-051">051</a></i></li>
+        <li>Nome &gt; 70% parecido pede confirmação <i><a href="#rn-054">054</a></i></li>
+        <li>Mesclar: quem sai não vai para a lixeira <i><a href="#rn-056">056</a></i></li>
+        <li>Campos e tags por tipo de cadastro <i><a href="#rn-057">057</a>–<a href="#rn-058">058</a></i></li>
       </ul>
     </div>
 
@@ -194,66 +241,66 @@
       <div class="mm-hub-in">
         <div class="mm-hub-t">ConectCRM</div>
         <div class="mm-hub-s">Regras de negócio</div>
-        <div class="mm-hub-n">107 RNs · 8 TDs · 6 estados</div>
+        <div class="mm-hub-n">79 regras · 8 TDs · 6 estados</div>
       </div>
     </div>
 
     <div class="mm-node" style="--c:#f79009; grid-area: e">
-      <div class="mm-head"><span class="mm-ic">💰</span>Financeiro e faturamento<small>RN-070 a 086</small></div>
+      <div class="mm-head"><span class="mm-ic">💰</span>Financeiro e faturamento<small><a class="xref" href="#rn-070">RN-070</a> a 086</small></div>
       <ul>
-        <li>O dinheiro mora na Gestão Financeira <i>070</i></li>
-        <li>Ao fechar: "Registrar no financeiro?" <i>072</i></li>
-        <li>Cartão com financeiro só se arquiva <i>071</i></li>
-        <li>NFS-e: pendências bloqueiam a emissão <i>081</i></li>
-        <li>Certificado nunca passa pelo CRM <i>084</i></li>
-        <li>InfinitePay: baixa manual · Inter: consulta 30 min <i>085–086</i></li>
+        <li>O dinheiro mora na Gestão Financeira <i><a href="#rn-070">070</a></i></li>
+        <li>Ao fechar: "Registrar no financeiro?" <i><a href="#rn-072">072</a></i></li>
+        <li>Cartão com financeiro só se arquiva <i><a href="#rn-071">071</a></i></li>
+        <li>NFS-e: pendências bloqueiam a emissão <i><a href="#rn-081">081</a></i></li>
+        <li>Certificado nunca passa pelo CRM <i><a href="#rn-084">084</a></i></li>
+        <li>InfinitePay: baixa manual · Inter: consulta 30 min <i><a href="#rn-085">085</a>–<a href="#rn-086">086</a></i></li>
       </ul>
     </div>
 
     <div class="mm-node" style="--c:#12b76a; grid-area: f">
-      <div class="mm-head"><span class="mm-ic">📁</span>Documentos e notas<small>RN-060 a 066</small></div>
+      <div class="mm-head"><span class="mm-ic">📁</span>Documentos e notas<small><a class="xref" href="#rn-060">RN-060</a> a 066</small></div>
       <ul>
-        <li>Classificação obrigatória; até 25 MB <i>060</i></li>
-        <li>Arquivo repetido (SHA-256) é reaproveitado <i>060</i></li>
-        <li>Vínculos automáticos pelo que está na tela <i>061</i></li>
-        <li>Documento restrito <i>062</i></li>
-        <li>Rascunho não salvo pede confirmação <i>064</i></li>
-        <li>To Do e Anotações são pessoais <i>065–066</i></li>
+        <li>Classificação obrigatória; até 25 MB <i><a href="#rn-060">060</a></i></li>
+        <li>Arquivo repetido (SHA-256) é reaproveitado <i><a href="#rn-060">060</a></i></li>
+        <li>Vínculos automáticos pelo que está na tela <i><a href="#rn-061">061</a></i></li>
+        <li>Documento restrito <i><a href="#rn-062">062</a></i></li>
+        <li>Rascunho não salvo pede confirmação <i><a href="#rn-064">064</a></i></li>
+        <li>To Do e Anotações são pessoais <i><a href="#rn-065">065</a>–<a href="#rn-066">066</a></i></li>
       </ul>
     </div>
 
     <div class="mm-node" style="--c:#06aed4; grid-area: g">
-      <div class="mm-head"><span class="mm-ic">🔌</span>Integrações<small>RN-090 a 093</small></div>
+      <div class="mm-head"><span class="mm-ic">🔌</span>Integrações<small><a class="xref" href="#rn-090">RN-090</a> a 093</small></div>
       <ul>
-        <li>Radar: só lê, só avança, deixa Pendente <i>090</i></li>
-        <li>Cartão fechado ou excluído à mão não muda <i>090</i></li>
-        <li>Calendly: 1 atividade por agendamento <i>041</i></li>
-        <li>Pipedrive: campo vazio não apaga dado <i>091</i></li>
-        <li>Chatwoot: abre ticket sem disparar e-mail <i>092</i></li>
-        <li>Popup do WhatsApp: mesmas permissões <i>093</i></li>
+        <li>Radar: só lê, só avança, deixa Pendente <i><a href="#rn-090">090</a></i></li>
+        <li>Cartão fechado ou excluído à mão não muda <i><a href="#rn-090">090</a></i></li>
+        <li>Calendly: 1 atividade por agendamento <i><a href="#rn-041">041</a></i></li>
+        <li>Pipedrive: campo vazio não apaga dado <i><a href="#rn-091">091</a></i></li>
+        <li>Chatwoot: abre ticket sem disparar e-mail <i><a href="#rn-092">092</a></i></li>
+        <li>Popup do WhatsApp: mesmas permissões <i><a href="#rn-093">093</a></i></li>
       </ul>
     </div>
 
     <div class="mm-node" style="--c:#f04438; grid-area: i">
-      <div class="mm-head"><span class="mm-ic">🛟</span>Lixeira, backup e IA<small>RN-100 a 107</small></div>
+      <div class="mm-head"><span class="mm-ic">🛟</span>Lixeira, backup e IA<small><a class="xref" href="#rn-100">RN-100</a> a 107</small></div>
       <ul>
-        <li>Toda exclusão vai para a lixeira, com dependentes <i>100</i></li>
-        <li>Restaura só o que excluiu (admin: tudo) <i>101</i></li>
-        <li>Prazo padrão 30 dias (1 a 365) <i>102</i></li>
-        <li>Backup diário em Produção; mantém 7 dias <i>103</i></li>
-        <li>IA nunca recebe o banco <i>105</i></li>
-        <li>Até 3 ações, só com clique <i>105</i></li>
+        <li>Toda exclusão vai para a lixeira, com dependentes <i><a href="#rn-100">100</a></i></li>
+        <li>Restaura só o que excluiu (admin: tudo) <i><a href="#rn-101">101</a></i></li>
+        <li>Prazo padrão 30 dias (1 a 365) <i><a href="#rn-102">102</a></i></li>
+        <li>Backup diário em Produção; mantém 7 dias <i><a href="#rn-103">103</a></i></li>
+        <li>IA nunca recebe o banco <i><a href="#rn-105">105</a></i></li>
+        <li>Até 3 ações, só com clique <i><a href="#rn-105">105</a></i></li>
       </ul>
     </div>
   </div>
 </section>
 
 <section id="acesso">
-  <h2><span class="num">2</span>Quem vê o quê (permissões)</h2>
-  <p class="lead">O fluxo de decisão de acesso a um cartão e a matriz resumida de permissões (seção 3, TD-001, TD-005).</p>
+  <h2><span class="num">2</span>Usuários, acesso e permissões</h2>
+  <p class="lead">O fluxo de decisão de acesso a um cartão e a matriz resumida de permissões (seção 3, <a class="xref" href="#td-001">TD-001</a>, <a class="xref" href="#td-005">TD-005</a>).</p>
   <div class="grid">
     <div class="card">
-      <span class="ref">TD-001 · RN-015</span><h3>Posso ver e editar este cartão?</h3>
+      <span class="ref"><a class="xref" href="#td-001">TD-001</a> · <a class="xref" href="#rn-015">RN-015</a></span><h3>Posso ver e editar este cartão?</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Usuário abre um cartão]) --> B{Papel é<br>Administrador?}
@@ -275,7 +322,7 @@ flowchart TD
       <p class="note">A mesma regra vale para as atividades (pelo responsável da atividade), relatórios e Copiloto. Ao atribuir: vendedor só a si mesmo; gestor só à equipe.</p>
     </div>
     <div class="card">
-      <span class="ref">TD-005 · RN-062</span><h3>Posso ver este documento do GED?</h3>
+      <span class="ref"><a class="xref" href="#td-005">TD-005</a> · <a class="xref" href="#rn-062">RN-062</a></span><h3>Posso ver este documento do GED?</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Documento]) --> B{Sou admin ou<br>quem enviou?}
@@ -324,14 +371,80 @@ flowchart TD
       <p class="note">⚠️ Limitação conhecida (ADR-05): criar, editar e excluir funis e etapas ainda não confere o papel no banco.</p>
     </div>
   </div>
+  <div class="rn-group" style="--c:#465fff">
+<h3 class="rn-title">Regras em detalhe · Usuários, acesso e instalação <span><a class="xref" href="#rn-001">RN-001</a> a <a class="xref" href="#rn-008">RN-008</a> · 8 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-001"><header><b>RN-001</b>Primeiro usuário é administrador</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o primeiro usuário cadastrado numa instalação vazia tem de ser
+    administrador. Depois disso, só um administrador cadastra usuários e equipes.</li>
+<li><strong>Gatilho:</strong> cadastro de usuário (<code>users.create</code>).</li>
+<li><strong>Exceções:</strong> nenhuma.</li>
+<li><strong>Dependências:</strong> <code>db/users.ts</code> (<code>createUser</code>), <code>rpc/methods.ts</code> (<code>assertAdmin</code>).</li>
+<li><strong>Impacto em dados:</strong> grava <code>app_user</code> com <code>role = admin</code>. Com outro papel, a gravação é recusada: "O primeiro usuário precisa ser administrador."</li>
+</ul></div></article>
+<article class="rn" id="rn-002"><header><b>RN-002</b>Sempre um administrador ativo</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> a instalação nunca pode ficar sem um administrador ativo.
+    Rebaixar ou desativar o último administrador é recusado.</li>
+<li><strong>Gatilho:</strong> editar papel ou desativar usuário.</li>
+<li><strong>Exceções:</strong> nenhuma.</li>
+<li><strong>Impacto em dados:</strong> a gravação é recusada com "É preciso manter pelo menos um administrador ativo."</li>
+</ul></div></article>
+<article class="rn" id="rn-003"><header><b>RN-003</b>Usuário inativo</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o usuário inativo não aparece para novos registros (responsável,
+    filtros), mas continua nos registros antigos. Desativar usuário <strong>não</strong> é
+    exclusão e não vai para a lixeira.</li>
+<li><strong>Gatilho:</strong> desativar usuário.</li>
+<li><strong>Impacto em dados:</strong> <code>app_user.active = 0</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-004"><header><b>RN-004</b>PIN do usuário</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o PIN é opcional e tem de 4 a 6 dígitos. É guardado só como hash
+    (PBKDF2-SHA256, 120 mil iterações, sal aleatório), nunca em texto. Trocar de
+    usuário pede o PIN de quem tiver um. "Bloquear agora" e "Sair" deixam bloqueado
+    quem tem PIN.</li>
+<li><strong>Gatilho:</strong> definir PIN, trocar usuário, abrir o CRM ou o popup.</li>
+<li><strong>Exceções:</strong> o administrador define ou remove o PIN de outros usuários.</li>
+<li><strong>Dependências:</strong> <code>lib/pin.ts</code>.</li>
+<li><strong>Impacto em dados:</strong> <code>app_user.pin_hash</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-005"><header><b>RN-005</b>Licença por instalação</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> a licença vale para a instalação: todos os usuários de um
+    computador usam a mesma. Há um teste de 7 dias (com código enviado pelo
+    WhatsApp) e os planos mensal e anual, validados no servidor <code>extpipe</code>.
+    A licença do ConectCRM é separada da do wa-pipedrive (<code>produto: "conectcrm"</code>).</li>
+<li><strong>Gatilho:</strong> abrir o CRM ou o popup.</li>
+<li><strong>Exceções:</strong> o build de teste <code>VITE_LICENSE_BYPASS=1</code> nunca é publicado.</li>
+<li><strong>Dependências:</strong> <code>lib/license.ts</code>, servidor <code>extpipe.claudiacrm.com.br</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-006"><header><b>RN-006</b>Ambiente de Teste</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o ambiente de Teste usa outro banco, com dados de exemplo, e
+    pode ser recriado. Backup automático, limpeza de backups, assistente de mudança
+    e pasta de documentos só valem em <strong>Produção</strong>. Cada ambiente lembra o seu
+    usuário atual.</li>
+<li><strong>Gatilho:</strong> chave Produção/Teste no topo.</li>
+</ul></div></article>
+<article class="rn" id="rn-007"><header><b>RN-007</b>Menus desligados</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o administrador pode esconder menus para todos os usuários da
+    instalação: Funis, Atividades, To Do, Anotações, Contatos, Organizações, GED,
+    Relatórios, "+", Produção/Teste, Copiloto, sino, Agenda e Lixeira.
+    Configurações e o menu do usuário ficam sempre. Se a tela aberta for desligada,
+    o CRM abre a primeira tela visível.</li>
+<li><strong>Gatilho:</strong> Configurações → Menus.</li>
+<li><strong>Dependências:</strong> <code>lib/menus.ts</code>, <code>db/menus.ts</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-008"><header><b>RN-008</b>Funis ocultos por usuário</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> cada usuário pode esconder funis só para si. Isso não muda a
+    permissão; o funil continua acessível pela busca e pelos vínculos.</li>
+<li><strong>Gatilho:</strong> "Ocultar funil" na lista de funis.</li>
+</ul></div></article>
+</div></div>
 </section>
 
 <section id="cartao">
-  <h2><span class="num">3</span>Ciclo de vida do cartão</h2>
+  <h2><span class="num">3</span>Funis, etapas e cartões</h2>
   <p class="lead">Situações do cartão e como ele muda de uma para outra (seção 7.1). Os nomes mudam por tipo de funil, a regra é a mesma.</p>
   <div class="grid">
     <div class="card">
-      <span class="ref">Seção 7.1 · RN-020 a RN-022</span><h3>Máquina de estados do cartão</h3>
+      <span class="ref">Seção 7.1 · <a class="xref" href="#rn-020">RN-020</a> a <a class="xref" href="#rn-022">RN-022</a></span><h3>Máquina de estados do cartão</h3>
       <div class="diagram"><pre class="mermaid">
 stateDiagram-v2
   direction LR
@@ -353,7 +466,7 @@ stateDiagram-v2
       <p class="note"><b>Arquivar</b> é uma marca à parte: tira o cartão do quadro e da lista em qualquer situação, mas ele continua em busca, relatórios e fichas. <b>Pendente</b> não grava data de fechamento e conta como aberto.</p>
     </div>
     <div class="card">
-      <span class="ref">RN-010 · RN-018</span><h3>Nomes por tipo de funil</h3>
+      <span class="ref"><a class="xref" href="#rn-010">RN-010</a> · <a class="xref" href="#rn-018">RN-018</a></span><h3>Nomes por tipo de funil</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart LR
   F[Funil] --> C[Comercial]
@@ -368,7 +481,7 @@ flowchart LR
       <p class="note">O tipo do funil não muda depois de criado. "Mudar de funil" leva o cartão para outro tipo carregando tags e campos de <b>mesmo nome</b>; quem vira ticket ganha número.</p>
     </div>
     <div class="card wide">
-      <span class="ref">RN-014 · RN-015 · RN-026</span><h3>Criar um cartão</h3>
+      <span class="ref"><a class="xref" href="#rn-014">RN-014</a> · <a class="xref" href="#rn-015">RN-015</a> · <a class="xref" href="#rn-026">RN-026</a></span><h3>Criar um cartão</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart LR
   A([Botão +]) --> B{Existe funil ativo<br>deste tipo?}
@@ -390,14 +503,204 @@ flowchart LR
       </pre></div>
     </div>
   </div>
+  <div class="rn-group" style="--c:#7a5af8">
+<h3 class="rn-title">Regras em detalhe · Funis, etapas e cartões <span><a class="xref" href="#rn-010">RN-010</a> a <a class="xref" href="#rn-028">RN-028</a> · 19 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-010"><header><b>RN-010</b>Tipo do funil é fixo</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o funil nasce Comercial, Operacional ou Projeto, e o tipo não
+    muda depois de criado. O tipo define o nome do cartão e os campos próprios:<ul>
+<li>Comercial: valor e produtos;</li>
+<li>Operacional: descrição e SLA (data e hora);</li>
+<li>Projeto: descrição, início e prazo.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> criar funil.</li>
+<li><strong>Exceções:</strong> os três tipos têm valor e produtos [spec 01 §3]. Campo que não se
+    aplica ao tipo é recusado ("… não se aplica a este tipo de funil").</li>
+<li><strong>Impacto em dados:</strong> <code>pipeline.type</code>; o tipo do cartão (<code>deal.kind</code>) é herdado do funil.</li>
+</ul></div></article>
+<article class="rn" id="rn-011"><header><b>RN-011</b>Etapas do funil</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li>o funil precisa de pelo menos uma etapa;</li>
+<li>a probabilidade vai de 0 a 100;</li>
+<li>o prazo para "parado" é um inteiro ≥ 1;</li>
+<li>a cor vem da paleta.
+Remover uma etapa que tem cartões exige escolher para qual etapa movê-los.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> salvar as etapas do funil.</li>
+<li><strong>Dependências:</strong> <code>db/stages.ts</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-012"><header><b>RN-012</b>Excluir e arquivar funil</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> só vai para a lixeira o funil sem cartões ativos (as etapas vão
+    junto). O funil arquivado não recebe cartão novo ("Este funil está arquivado.").
+    Arquivar o último funil de um tipo remove a opção desse tipo do botão "+".</li>
+<li><strong>Gatilho:</strong> excluir ou arquivar funil.</li>
+</ul></div></article>
+<article class="rn" id="rn-013"><header><b>RN-013</b>Opções do botão "+"</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o "+" oferece sempre Atividade, Contato e Organização. Negócio,
+    Ticket e Etapa só aparecem se houver pelo menos um funil <strong>ativo</strong> daquele
+    tipo. Com um funil aberto, o formulário já vem com esse funil e a primeira
+    etapa. O "+" de uma coluna traz aquela etapa.</li>
+<li><strong>Gatilho:</strong> clicar no "+".</li>
+</ul></div></article>
+<article class="rn" id="rn-014"><header><b>RN-014</b>Criar cartão</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> título obrigatório e etapa do funil escolhido. A etapa precisa
+    pertencer ao funil. O responsável padrão é o usuário atual e segue a regra de
+    atribuição (<a class="xref" href="#rn-015">RN-015</a>). Os campos personalizados obrigatórios impedem salvar.
+    Todo cartão de funil Operacional recebe o <strong>número de ticket sequencial</strong>
+    (máximo + 1).</li>
+<li><strong>Gatilho:</strong> "Criar" ou "Criar e abrir"; importação; Copiloto; Radar.</li>
+<li><strong>Impacto em dados:</strong> <code>deal</code>, <code>deal_item</code>, tags, valores de campos e <code>change_log</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-015"><header><b>RN-015</b>Atribuição de responsável</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o Vendedor só atribui cartões a si mesmo; o Gestor, a alguém da
+    equipe; o Administrador, a qualquer um. Vale para criação, edição, lote,
+    importação e Copiloto.</li>
+<li><strong>Gatilho:</strong> escolher o responsável.</li>
+<li><strong>Impacto em dados:</strong> a gravação é recusada com "Vendedor só pode atribuir cartões a si mesmo." ou "Gestor só pode atribuir cartões a pessoas da sua equipe."</li>
+</ul></div></article>
+<article class="rn" id="rn-016"><header><b>RN-016</b>Valor pela soma dos produtos</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li>com produtos ou serviços no cartão, o valor passa a ser a <strong>soma dos itens</strong>;</li>
+<li>quantidade &gt; 0;</li>
+<li>a recorrência do item é avulsa, mensal ou anual;</li>
+<li>desvinculando os itens, o valor volta a ser editável.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> salvar os itens do cartão.</li>
+<li><strong>Impacto em dados:</strong> <code>deal_item</code>, <code>deal.value_cents</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-017"><header><b>RN-017</b>Mover cartão</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> arrastar no quadro só move dentro do mesmo funil. "Mudar de
+    funil" aceita qualquer tipo e segue a <a class="xref" href="#rn-018">RN-018</a>. Cada passagem por etapa fica
+    registrada (base da conversão e do tempo por etapa).</li>
+<li><strong>Gatilho:</strong> arrastar; "Mover para etapa"; "Mudar de funil".</li>
+<li><strong>Impacto em dados:</strong> <code>deal.stage_id</code>, <code>deal.position</code>, <code>deal_stage_history</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-018"><header><b>RN-018</b>Mudar de funil e de tipo</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Tipo:</strong> o cartão passa a ser do tipo do funil de destino.</li>
+<li><strong>Tags e campos:</strong> os de <strong>mesmo nome</strong> são levados. As tags que faltam são
+    criadas no tipo novo; as listas casam pelo rótulo.</li>
+<li><strong>Campos só do tipo antigo</strong> (previsão, SLA, início e prazo): ficam guardados,
+    mas não aparecem.</li>
+<li><strong>Ticket:</strong> quem vira ticket ganha o próximo número e o mantém se sair e
+    voltar.</li>
+<li><strong>Etapa:</strong> a de mesmo nome (sem acento e maiúsculas) vem escolhida; sem ela,
+    o usuário escolhe.</li>
+<li><strong>Histórico:</strong> registra "Mudou de funil: A › X → B › Y".</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> "Mudar de funil" (detalhe ou lote).</li>
+</ul></div></article>
+<article class="rn" id="rn-019"><header><b>RN-019</b>Clonar cartão</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Vão para a cópia:</strong> valor, produtos, contatos (principal e outros),
+    organizações vinculadas, responsável, origem, tags e campos.</li>
+<li><strong>Datas do tipo:</strong> só quando o tipo de destino é o mesmo.</li>
+<li><strong>Ficam no original:</strong> atividades, notas, documentos e histórico.</li>
+<li><strong>Ticket:</strong> a cópia ganha número novo.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> "Clonar".</li>
+</ul></div></article>
+<article class="rn" id="rn-020"><header><b>RN-020</b>Desfecho e Pendente</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> a situação é uma de <code>open</code>, <code>pending</code>, <code>won</code> ou <code>lost</code>.<ul>
+<li>Ganho e Perdido gravam a data de fechamento.</li>
+<li>Perdido aceita o motivo (cadastrado) e uma observação.</li>
+<li>Pendente e Aberto limpam a data de fechamento e o motivo.</li>
+<li>Reabrir volta a Aberto.</li>
+<li>Os motivos são os mesmos para os três tipos.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> botões do detalhe, ações em lote, importação, Copiloto e Radar.</li>
+<li><strong>Impacto em dados:</strong> <code>deal.status</code>, <code>closed_at</code>, <code>loss_reason_id</code>, <code>loss_note</code>; histórico "Marcou como …". Ver a máquina de estados (seção 7.1).</li>
+</ul></div></article>
+<article class="rn" id="rn-021"><header><b>RN-021</b>Arquivar cartão</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o cartão arquivado sai do quadro e da lista, mas continua em
+    relatórios, busca, fichas e Relatórios → Financeiro, e ainda recebe lançamentos.
+    O filtro "Arquivados" mostra só eles; "Todos" os inclui. Arquivar <strong>não</strong> é
+    exclusão.</li>
+<li><strong>Gatilho:</strong> "Arquivar" (detalhe ou lote).</li>
+<li><strong>Impacto em dados:</strong> <code>deal.archived_at</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-022"><header><b>RN-022</b>Excluir cartão</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o cartão vai para a lixeira com as suas atividades e notas
+    (voltam juntas). <strong>Cartão com financeiro não pode ser excluído, só arquivado</strong>
+    (<a class="xref" href="#rn-071">RN-071</a>).</li>
+<li><strong>Gatilho:</strong> excluir (detalhe, lote, Copiloto).</li>
+<li><strong>Dependências:</strong> <code>db/financeLock.ts</code> (<code>assertNoFinance</code>).</li>
+</ul></div></article>
+<article class="rn" id="rn-023"><header><b>RN-023</b>Ações em lote</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> cada cartão é alterado na sua própria transação. Um erro (sem
+    permissão, campo que não existe no tipo, financeiro) não impede os outros. O
+    aviso mostra quantos foram alterados e, dos que falharam, o nome e o motivo.
+    Os que falharam continuam selecionados.</li>
+<li><strong>Gatilho:</strong> barra de ações com cartões selecionados.</li>
+</ul></div></article>
+<article class="rn" id="rn-024"><header><b>RN-024</b>Vários contatos e várias organizações no cartão</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Contatos:</strong> o primeiro adicionado vira o principal. Se o principal sair, o
+    próximo assume.</li>
+<li><strong>Papéis das organizações:</strong> <code>pagador</code>, <code>mantenedora</code>, <code>cliente</code> (unidade) e
+    <code>outra</code>, com um só pagador por cartão (marcar outro rebaixa o anterior para
+    "outra").</li>
+<li><strong>Sem organização principal:</strong> a primeira unidade ou "outra" vinculada vira a
+    principal.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> adicionar ou remover vínculos no cartão.</li>
+<li><strong>Impacto em dados:</strong> <code>deal_participant</code>, <code>deal_org_link</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-025"><header><b>RN-025</b>Quem paga</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o pagador é a organização de papel <code>pagador</code>; sem ela, a
+    organização principal. É usado no boleto do Inter, no tomador da NFS-e, no
+    cliente da receita na GF e nos dados da ativação Chatwoot.</li>
+<li><strong>Exceções:</strong> o comprador da InfinitePay continua sendo o contato principal.</li>
+</ul></div></article>
+<article class="rn" id="rn-026"><header><b>RN-026</b>Anti-duplicidade de cartão</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> nos formulários de cartão, o CRM avisa "Possível duplicidade"
+    quando já existe, no mesmo tipo de funil e visível para o usuário:<ul>
+<li>um cartão com título parecido (&gt; 70%); ou</li>
+<li>um cartão <strong>aberto</strong> do mesmo contato ou organização.
+Salvar sem confirmar pergunta antes ("Criar mesmo assim").</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> digitar o título; escolher o contato ou a organização.</li>
+</ul></div></article>
+<article class="rn" id="rn-027"><header><b>RN-027</b>Importação de cartões por planilha</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Gravação:</strong> cada linha é gravada inteira ou nada.</li>
+<li><strong>Obrigatórios:</strong> só o nome e os campos personalizados obrigatórios.</li>
+<li><strong>Duplicados:</strong> por padrão, linhas com nome já existente no funil (ou
+    repetidas na planilha) são ignoradas.</li>
+<li><strong>Contato e organização:</strong> o contato é achado pelo e-mail ou celular, depois
+    pelo nome; se não existir, é criado. A organização é achada pelo nome ou
+    criada.</li>
+<li><strong>Responsável:</strong> respeita a <a class="xref" href="#rn-015">RN-015</a>.</li>
+<li><strong>Situação Ganho/Perdido:</strong> grava o desfecho sem motivo.</li>
+<li><strong>Lotes:</strong> de 200 linhas. Erros são relatados com o número da linha.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> ⋯ → Importar planilha.</li>
+</ul></div></article>
+<article class="rn" id="rn-028"><header><b>RN-028</b>Filtro do quadro</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o último filtro (situação, responsáveis e tags) fica salvo por
+    usuário e vale em <strong>todos os funis</strong>. As tags valem dentro do seu tipo de
+    cartão. O filtro <strong>Abertos</strong> mostra os abertos <strong>e os pendentes</strong>. Quando o
+    filtro esconde cartões, aparece o aviso com "Mostrar todos".</li>
+<li><strong>Gatilho:</strong> "Filtrar".</li>
+</ul></div></article>
+</div></div>
 </section>
 
 <section id="financeiro">
   <h2><span class="num">4</span>Financeiro e faturamento</h2>
-  <p class="lead">Como o CRM conversa com a Gestão Financeira ao fechar, excluir e cobrar (TD-003, TD-004, TD-007).</p>
+  <p class="lead">Como o CRM conversa com a Gestão Financeira ao fechar, excluir e cobrar (<a class="xref" href="#td-003">TD-003</a>, <a class="xref" href="#td-004">TD-004</a>, <a class="xref" href="#td-007">TD-007</a>).</p>
   <div class="grid">
     <div class="card">
-      <span class="ref">TD-003 · RN-072</span><h3>Ao fechar com desfecho positivo</h3>
+      <span class="ref"><a class="xref" href="#td-003">TD-003</a> · <a class="xref" href="#rn-072">RN-072</a></span><h3>Ao fechar com desfecho positivo</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Marca Ganho / Resolvido / Concluído]) --> B{Integração com<br>a GF ativada?}
@@ -414,7 +717,7 @@ flowchart TD
       </pre></div>
     </div>
     <div class="card">
-      <span class="ref">TD-004 · RN-071</span><h3>Posso excluir este cartão?</h3>
+      <span class="ref"><a class="xref" href="#td-004">TD-004</a> · <a class="xref" href="#rn-071">RN-071</a></span><h3>Posso excluir este cartão?</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Pedido de exclusão]) --> B{Tem lançamento na cópia<br>ou pedido pendente?}
@@ -435,7 +738,7 @@ flowchart TD
       <p class="note">Em lote, os cartões bloqueados são pulados e relatados. A lixeira também nunca apaga cartão com financeiro.</p>
     </div>
     <div class="card">
-      <span class="ref">RN-025 · RN-070</span><h3>Quem é o cliente / pagador</h3>
+      <span class="ref"><a class="xref" href="#rn-025">RN-025</a> · <a class="xref" href="#rn-070">RN-070</a></span><h3>Quem é o cliente / pagador</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Cartão]) --> B{Tem organização<br>com papel pagador?}
@@ -450,7 +753,7 @@ flowchart TD
       <p class="note">Exceção: na InfinitePay o comprador é sempre o contato principal.</p>
     </div>
     <div class="card">
-      <span class="ref">Seção 7.5 · TD-007</span><h3>Cobrança (InfinitePay e Inter)</h3>
+      <span class="ref">Seção 7.5 · <a class="xref" href="#td-007">TD-007</a></span><h3>Cobrança (InfinitePay e Inter)</h3>
       <div class="diagram"><pre class="mermaid">
 stateDiagram-v2
   [*] --> EmAberto: Gerar cobrança<br>+ receita na GF
@@ -463,7 +766,7 @@ stateDiagram-v2
       </pre></div>
     </div>
     <div class="card wide">
-      <span class="ref">RN-080 a RN-084 · Seção 7.4</span><h3>Nota fiscal de serviço (NFS-e)</h3>
+      <span class="ref"><a class="xref" href="#rn-080">RN-080</a> a <a class="xref" href="#rn-084">RN-084</a> · Seção 7.4</span><h3>Nota fiscal de serviço (NFS-e)</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart LR
   A([Botão Nota fiscal]) --> B[Escolhe a empresa emissora]
@@ -484,14 +787,144 @@ flowchart LR
       </pre></div>
     </div>
   </div>
+  <div class="rn-group" style="--c:#f79009">
+<h3 class="rn-title">Regras em detalhe · Integração com a Gestão Financeira <span><a class="xref" href="#rn-070">RN-070</a> a <a class="xref" href="#rn-074">RN-074</a> · 5 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-070"><header><b>RN-070</b>O dinheiro mora na GF</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Onde se lança:</strong> o CRM não grava lançamentos. "+ Receita/+ Despesa" abrem a
+    tela de lançamento <strong>da GF</strong> já preenchida, e o lançamento só existe depois de
+    salvo lá. O CRM guarda uma <strong>cópia de leitura</strong> (<code>finance_entry</code>) para as abas,
+    os relatórios e o Copiloto quando a GF não responde.</li>
+<li><strong>Cliente/fornecedor:</strong> a organização pagadora ou principal (PJ); senão, o
+    contato principal (PF); senão, o CRM pede um dos dois.</li>
+<li><strong>Visibilidade:</strong> todos os usuários veem os valores financeiros.</li>
+</ul>
+</li>
+<li><strong>Exceções:</strong> sem a integração ativada, nada financeiro aparece (abas, relatório,
+    perguntas, botões).</li>
+<li><strong>Dependências:</strong> <code>protocol.ts</code> (idêntico nos dois repositórios).</li>
+</ul></div></article>
+<article class="rn" id="rn-071"><header><b>RN-071</b>Cartão com financeiro não é excluído</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> um cartão com lançamentos na cópia local ou com pedido do modo
+    pacote pendente ou exportado <strong>só pode ser arquivado</strong>. Antes de excluir, no
+    modo direto, o CRM relê a GF; se ela não responde e o cartão nunca foi lido,
+    <strong>bloqueia</strong>. A lixeira também não apaga um cartão com financeiro (marca "Tem
+    financeiro").</li>
+<li><strong>Exceções:</strong> um pedido já "lançado" não conta (já está na cópia).</li>
+<li><strong>Dependências:</strong> <code>db/financeLock.ts</code>, <code>lib/finance/deleteGuard.ts</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-072"><header><b>RN-072</b>Registrar no financeiro ao fechar</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> ao dar o cartão como ganho, resolvido ou concluído <strong>com valor ou
+    produtos</strong> e com a integração ativada, o CRM pergunta como registrar. Ver <a class="xref" href="#td-003">TD-003</a>.</li>
+<li><strong>Impacto em dados:</strong> <code>deal.finance_skip</code> quando "Não registrar".</li>
+</ul></div></article>
+<article class="rn" id="rn-073"><header><b>RN-073</b>Paridade de cadastros com a GF</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Quem vai:</strong> só os contatos e organizações usados em lançamentos, ou enviados
+    pelo botão "Enviar para a Gestão Financeira".</li>
+<li><strong>O que vai:</strong> a ficha (<code>ContactCard</code>), sem foto/logo, responsável ou dados
+    brutos da Receita.</li>
+<li><strong>Atualização:</strong> salvar o cadastro reenvia a ficha (na hora no modo direto; no
+    próximo pacote no modo arquivo).</li>
+<li><strong>Quem manda:</strong> o CRM manda nos dados de cadastro dos registros vinculados; as
+    observações da GF são só de lá.</li>
+<li><strong>Regra de manutenção:</strong> toda coluna nova em contato ou organização precisa de
+    decisão em <code>PERSON_COLUMNS</code>/<code>ORGANIZATION_COLUMNS</code> e, se for para a ficha, de
+    lugar em <code>CARD_TO_COUNTERPARTY</code> na GF. Os testes de paridade falham sem isso.</li>
+</ul>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-074"><header><b>RN-074</b>Mesclar com vínculo na GF</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o registro ligado à GF é sempre o que fica (a janela não deixa
+    trocar). <strong>Se os dois estiverem ligados, a mesclagem é recusada.</strong> Depois de
+    mesclar, a ficha é reenviada.</li>
+</ul></div></article>
+</div></div>
+<div class="rn-group" style="--c:#f79009">
+<h3 class="rn-title">Regras em detalhe · Faturamento: NFS-e e cobranças <span><a class="xref" href="#rn-080">RN-080</a> a <a class="xref" href="#rn-086">RN-086</a> · 7 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-080"><header><b>RN-080</b>Empresa emissora escolhida a cada nota</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> a NFS-e sai por uma das empresas emissoras ativas, escolhida a
+    cada nota. Com uma só empresa ativa, ela já vem escolhida. Não há vínculo fixo
+    entre funil e empresa. O CNPJ da emissora é validado e único.</li>
+<li><strong>Gatilho:</strong> botão "Nota fiscal" no cartão.</li>
+</ul></div></article>
+<article class="rn" id="rn-081"><header><b>RN-081</b>Pendências que impedem a emissão</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Bloqueiam a emissão:</strong><ul>
+<li>empresa não escolhida ou nenhuma cadastrada;</li>
+<li>tomador sem CNPJ/CPF, com documento inválido ou sem nome;</li>
+<li>endereço incompleto, quando informado, ou município sem código IBGE;</li>
+<li>item sem código de tributação nacional;</li>
+<li>valor zerado;</li>
+<li>empresa ME/EPP sem a alíquota do Simples;</li>
+<li>discriminação vazia ou com mais de 1.000 caracteres;</li>
+<li>observação com mais de 2.000 caracteres ou nº do pedido com mais de 60;</li>
+<li>variável <code>{x}</code> sem preencher;</li>
+<li>textos ainda não salvos no cartão.</li>
+</ul>
+</li>
+<li><strong>Só avisam:</strong> itens do tipo produto, que não entram na NFS-e.</li>
+</ul>
+</li>
+<li><strong>Dependências:</strong> <code>nfsePending</code>, leiaute DPS v1.01.</li>
+</ul></div></article>
+<article class="rn" id="rn-082"><header><b>RN-082</b>Textos da nota</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> a discriminação vem dos textos salvos no cartão; sem eles, do
+    modelo da empresa. A observação vem dos textos salvos; senão, da <strong>última nota
+    do mesmo cliente</strong>; senão, do modelo. A emissão só é liberada depois de salvar
+    os textos.</li>
+</ul></div></article>
+<article class="rn" id="rn-083"><header><b>RN-083</b>Número da DPS e nota emitida</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o número da DPS fica reservado no rascunho, e reenviar a mesma
+    nota usa o mesmo número. Nota emitida trava o rascunho (não salva nem emite de
+    novo), e ler a mesma nota de novo não duplica.</li>
+<li><strong>Exceções:</strong> produção exige confirmação digitando PRODUÇÃO; o padrão é a
+    produção restrita.</li>
+</ul></div></article>
+<article class="rn" id="rn-084"><header><b>RN-084</b>Certificado nunca passa pelo CRM</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o certificado (A1/A3) e o PIN do token nunca passam pelo
+    ConectCRM. A assinatura e a conexão autenticada são do programa <strong>ConectCRM
+    Fiscal</strong> (Native Messaging), que só aceita mensagens da extensão e só fala com
+    os endereços oficiais.</li>
+</ul></div></article>
+<article class="rn" id="rn-085"><header><b>RN-085</b>Cobrança InfinitePay</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Valor:</strong> os itens vêm dos produtos do cartão (sem itens, do valor do
+    cartão), com mínimo de R$ 1,00. Os preços vão em centavos.</li>
+<li><strong>Registro:</strong> a cobrança gera o link, grava <code>payment_charge</code>, deixa a nota no
+    cartão e abre a receita na GF com o pedido (<code>requestId</code> = <code>order_nsu</code>).</li>
+<li><strong>Baixa:</strong> é manual ("Marcar como paga" dá baixa na receita da GF).</li>
+<li><strong>Cancelar:</strong> exclui as receitas <strong>não recebidas</strong> daquele pedido; a receita já
+    recebida não é excluída. O link não pode ser desativado pela API.</li>
+<li><strong>Reabrir:</strong> não duplica a receita existente.</li>
+</ul>
+</li>
+<li><strong>Dependências:</strong> API da InfinitePay; <code>removeLaunch</code> e <code>settleLaunch</code> da GF.</li>
+</ul></div></article>
+<article class="rn" id="rn-086"><header><b>RN-086</b>Cobrança Banco Inter (boleto + Pix)</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Pagador:</strong> a organização pagadora com CNPJ e endereço, ou o contato com CPF.</li>
+<li><strong>Situação:</strong> vem <strong>do Inter</strong>, consultado a cada 30 min. Não há "Marcar como
+    paga" nem "Reabrir". Ver <a class="xref" href="#td-007">TD-007</a>.</li>
+<li><strong>Registro:</strong> o PDF do boleto vai para o GED (tipo "Boleto"), e a receita é
+    aberta na GF (<code>requestId</code> = seuNumero).</li>
+</ul>
+</li>
+<li><strong>Exceções:</strong> a produção pede digitar PRODUÇÃO.</li>
+<li><strong>Dependências:</strong> ConectCRM Fiscal 1.1 (mTLS); as credenciais ficam protegidas
+    pelo Windows, fora do banco e do backup.</li>
+</ul></div></article>
+</div></div>
 </section>
 
 <section id="atividades">
   <h2><span class="num">5</span>Atividades e lembretes</h2>
-  <p class="lead">A regra única de atraso, o indicador do cartão e o caminho de um lembrete até o usuário (RN-030 a RN-040).</p>
+  <p class="lead">A regra única de atraso, o indicador do cartão e o caminho de um lembrete até o usuário (<a class="xref" href="#rn-030">RN-030</a> a <a class="xref" href="#rn-040">RN-040</a>).</p>
   <div class="grid">
     <div class="card">
-      <span class="ref">RN-031 · TD-002</span><h3>Atrasada? E qual a cor do cartão?</h3>
+      <span class="ref"><a class="xref" href="#rn-031">RN-031</a> · <a class="xref" href="#td-002">TD-002</a></span><h3>Atrasada? E qual a cor do cartão?</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Atividade pendente]) --> B{Tem<br>finalização?}
@@ -513,7 +946,7 @@ flowchart TD
       <p class="note">Indicador do cartão: vermelho se houver alguma atrasada; senão verde se houver para hoje; senão cinza se só futuras; <b>amarelo ⚠ se não houver nenhuma</b>.</p>
     </div>
     <div class="card">
-      <span class="ref">RN-037 a RN-039</span><h3>Caminho de um lembrete</h3>
+      <span class="ref"><a class="xref" href="#rn-037">RN-037</a> a <a class="xref" href="#rn-039">RN-039</a></span><h3>Caminho de um lembrete</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Rotina a cada minuto]) --> B{Atividade concluída<br>ou excluída?}
@@ -533,7 +966,7 @@ flowchart TD
       </pre></div>
     </div>
     <div class="card">
-      <span class="ref">RN-034 · RN-035</span><h3>Recorrência</h3>
+      <span class="ref"><a class="xref" href="#rn-034">RN-034</a> · <a class="xref" href="#rn-035">RN-035</a></span><h3>Recorrência</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Série recorrente]) --> B{Repetir só depois<br>de concluir?}
@@ -547,7 +980,7 @@ flowchart TD
       </pre></div>
     </div>
     <div class="card">
-      <span class="ref">Seção 7.3 · RN-040</span><h3>Lembrete para o contato (WhatsApp)</h3>
+      <span class="ref">Seção 7.3 · <a class="xref" href="#rn-040">RN-040</a></span><h3>Lembrete para o contato (WhatsApp)</h3>
       <div class="diagram"><pre class="mermaid">
 stateDiagram-v2
   [*] --> Agendado
@@ -560,6 +993,153 @@ stateDiagram-v2
       </pre></div>
     </div>
   </div>
+  <div class="rn-group" style="--c:#0ba5ec">
+<h3 class="rn-title">Regras em detalhe · Atividades <span><a class="xref" href="#rn-030">RN-030</a> a <a class="xref" href="#rn-041">RN-041</a> · 12 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-030"><header><b>RN-030</b>Datas da atividade</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Início:</strong> obrigatório (padrão: o momento do cadastro; pode ser futuro).</li>
+<li><strong>Finalização:</strong> opcional e nunca antes do início ("A finalização não pode
+    ser antes do início."). Ao clicar, sugere o mesmo dia, 5 minutos depois do
+    início (perto da meia-noite, 23:59).</li>
+<li><strong>Duração padrão:</strong> 5 minutos.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> salvar a atividade.</li>
+</ul></div></article>
+<article class="rn" id="rn-031"><header><b>RN-031</b>Atividade atrasada (regra única)</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> atrasada = pendente cuja finalização já passou, ou, sem
+    finalização, cujo início foi num dia anterior a hoje. A mesma regra vale em
+    contadores, filtros, indicador do cartão, relatórios, resumo diário e Copiloto.</li>
+<li><strong>Dependências:</strong> <code>lib/taskTiming.ts</code> (<code>isOverdue</code>, <code>overdueParams</code>).</li>
+</ul></div></article>
+<article class="rn" id="rn-032"><header><b>RN-032</b>Vínculo da atividade</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> a atividade pode ficar avulsa ou vinculada a um cartão <strong>ou</strong> a
+    um contato.<ul>
+<li>Vinculada a um cartão, herda o contato e a organização do cartão.</li>
+<li>Vinculada a um contato, grava o contato e a organização principal dele.</li>
+<li>Criada a partir de um registro, já nasce vinculada a ele.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> campo "Vinculado a".</li>
+</ul></div></article>
+<article class="rn" id="rn-033"><header><b>RN-033</b>Tipos de atividade</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> os tipos padrão são Ligar, Reunião, Agendamento, Tarefa, Prazo
+    final, Almoço e E-mail; o padrão do formulário é <strong>Tarefa</strong>. É preciso manter
+    pelo menos um tipo ativo. O nome da atividade nova começa pelo tipo; trocar o
+    tipo troca só esse começo, se o usuário não reescreveu o nome.</li>
+<li><strong>Exceções:</strong> o tipo <strong>WhatsApp</strong> é criado na primeira vez que um documento é
+    enviado pelo WhatsApp.</li>
+</ul></div></article>
+<article class="rn" id="rn-034"><header><b>RN-034</b>Recorrência</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Regras:</strong> diária, dias úteis, semanal (a cada N semanas, nos dias
+    marcados), mensal (mesmo dia ou "na 2ª terça"/"na última sexta"), anual e a
+    cada X dias.</li>
+<li><strong>Fim:</strong> nunca, numa data ou após N vezes.</li>
+<li><strong>Janela:</strong> as ocorrências são criadas para os próximos <strong>60 dias</strong>, e a
+    rotina completa a janela no máximo a cada 3 h.</li>
+<li><strong>Datas que não existem no mês:</strong> dia 31 cai no último dia dos meses menores;
+    29/02 cai em 28/02 nos anos comuns.</li>
+<li><strong>Início no passado:</strong> as ocorrências começam hoje.</li>
+<li><strong>"Repetir só depois de concluir":</strong> a próxima é criada ao concluir, contada
+    a partir da conclusão.</li>
+</ul>
+</li>
+<li><strong>Exceções:</strong> reuniões recorrentes não criam o evento no Google Agenda nem no
+    Outlook.</li>
+<li><strong>Impacto em dados:</strong> <code>activity_series</code>, <code>activity.series_id</code>, <code>series_index</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-035"><header><b>RN-035</b>Alterar ou excluir uma ocorrência</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o sistema pergunta o alcance:<ul>
+<li><strong>Só esta</strong>;</li>
+<li><strong>Esta e as próximas</strong> (divide a série);</li>
+<li><strong>Todas</strong> (mudando a regra, só as duas últimas opções valem).
+Mudando data, hora ou regra, as pendentes são refeitas. As concluídas ficam como
+histórico. Excluir vai para a lixeira, e restaurar devolve.</li>
+</ul>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-036"><header><b>RN-036</b>Duplicar atividade</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> a cópia abre como <strong>nova</strong>, preenchida com o que está salvo, e
+    nada é gravado antes de "Salvar". <strong>Não vão junto:</strong> recorrência, anexos,
+    situação concluída e o histórico de avisos.</li>
+</ul></div></article>
+<article class="rn" id="rn-037"><header><b>RN-037</b>Lembretes</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Formato:</strong> cada atividade tem vários lembretes, cada um com uma antecedência
+    (0 min a 30 dias, contada do <strong>início</strong>) e canais (Chrome, WhatsApp).</li>
+<li><strong>Junção e descarte:</strong> lembretes com a mesma antecedência se juntam; lembrete
+    sem canal é descartado.</li>
+<li><strong>Padrões:</strong> a atividade nova vem com os lembretes padrão do usuário (de
+    fábrica: 15 min antes, Chrome).</li>
+<li><strong>Quem recebe:</strong> o responsável da atividade (sem responsável, o usuário
+    atual).</li>
+<li><strong>Quando não avisa:</strong> atividade concluída ou excluída.</li>
+</ul>
+</li>
+<li><strong>Dependências:</strong> <code>lib/notify/*</code>, <code>notification_delivery</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-038"><header><b>RN-038</b>Entrega única dos avisos</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Chave única por canal:</strong><ul>
+<li>lembrete = atividade + início + antecedência;</li>
+<li>resumo = usuário + dia;</li>
+<li>atraso = atividade + prazo.</li>
+</ul>
+</li>
+<li><strong>Repetição:</strong> não repete, mesmo editando a atividade; mudar o início gera
+    novos lembretes.</li>
+<li><strong>Falha:</strong> tenta de novo em 5, 15 e 60 minutos; na última falha, avisa no
+    sino com o motivo.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> rotina do service worker (a cada minuto).</li>
+</ul></div></article>
+<article class="rn" id="rn-039"><header><b>RN-039</b>Chrome fechado e horário de silêncio</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Chrome fechado:</strong> ao reabrir, os lembretes que perderam o momento (a
+    atividade já começou e o aviso deveria ter saído há mais de 15 min) viram
+    <strong>um resumo único</strong>. Os ainda úteis saem normalmente.</li>
+<li><strong>Horário de silêncio</strong> (padrão 20:00–07:00): Chrome e WhatsApp esperam o fim
+    do período.</li>
+<li><strong>Aviso de atraso:</strong> só para as atividades que atrasaram nas últimas 24 h,
+    uma vez por prazo.</li>
+</ul>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-040"><header><b>RN-040</b>Lembrete para o contato por WhatsApp</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Envio:</strong> é enviado ao contato da atividade ou do cartão (só quem tem
+    celular), na antecedência escolhida, pelo número configurado (WhatsApp Web
+    ou Z-API).</li>
+<li><strong>Edição:</strong> pode ser editado até o envio (mudar o início muda a hora); depois
+    de enviado, fica só para leitura.</li>
+<li><strong>Cancelamento:</strong> a atividade concluída antes cancela o envio.</li>
+<li><strong>Registro:</strong> o envio vira nota na atividade e no contato.</li>
+<li><strong>Chrome fechado:</strong> a mensagem sai ao abrir, se a atividade ainda não
+    começou; senão fica "não enviada" e o usuário é avisado.</li>
+</ul>
+</li>
+<li><strong>Impacto em dados:</strong> <code>activity_contact_message</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-041"><header><b>RN-041</b>Agendamento pelo Calendly</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Leitura:</strong> a cada 5 min (com o Chrome aberto), de 2 dias atrás em diante.
+    Cada agendamento vira <strong>uma</strong> atividade do primeiro tipo "reunião", sem
+    duplicar (<code>external_ref</code>).</li>
+<li><strong>Cartão de destino:</strong> o do <code>utm_content</code>; senão, o <strong>único</strong> negócio aberto
+    do contato achado pelo e-mail; senão, a atividade fica só no contato.</li>
+<li><strong>Contato:</strong> se não existir, é cadastrado pelo e-mail.</li>
+<li><strong>Cancelado ou remarcado:</strong> a atividade antiga fica concluída, com
+    "Cancelada:" ou "Remarcada:" no título.</li>
+<li><strong>Excluída no CRM:</strong> a atividade não volta. Excluir uma atividade ligada ao
+    Calendly cancela o evento lá (com confirmação).</li>
+</ul>
+</li>
+<li><strong>Exceções:</strong> conflito de horário não é verificado.</li>
+</ul></div></article>
+</div></div>
 </section>
 
 <section id="integracoes">
@@ -567,7 +1147,7 @@ stateDiagram-v2
   <p class="lead">Radar Caixa Escolar e Calendly: as integrações que criam e movem registros sozinhas — e respeitam o usuário.</p>
   <div class="grid">
     <div class="card">
-      <span class="ref">RN-090 · TD-006</span><h3>Radar Caixa Escolar MG</h3>
+      <span class="ref"><a class="xref" href="#rn-090">RN-090</a> · <a class="xref" href="#td-006">TD-006</a></span><h3>Radar Caixa Escolar MG</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Leitura a cada 10 min]) --> B{Orçamento novo com<br>palavra-chave?}
@@ -588,7 +1168,7 @@ flowchart TD
       </pre></div>
     </div>
     <div class="card">
-      <span class="ref">RN-041 · TD-008</span><h3>Calendly: onde entra o agendamento</h3>
+      <span class="ref"><a class="xref" href="#rn-041">RN-041</a> · <a class="xref" href="#td-008">TD-008</a></span><h3>Calendly: onde entra o agendamento</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Leitura a cada 5 min]) --> B{Link tem utm_term<br>de uma atividade?}
@@ -603,14 +1183,70 @@ flowchart TD
       </pre></div>
     </div>
   </div>
+  <div class="rn-group" style="--c:#06aed4">
+<h3 class="rn-title">Regras em detalhe · Integrações de entrada <span><a class="xref" href="#rn-090">RN-090</a> a <a class="xref" href="#rn-093">RN-093</a> · 4 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-090"><header><b>RN-090</b>Radar Caixa Escolar MG</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Leitura:</strong> o CRM só <strong>lê</strong> o Radar local a cada 10 min. Cada orçamento com
+    as palavras-chave vira <strong>um</strong> cartão no funil configurado.</li>
+<li><strong>Funil por regra:</strong> vale a primeira regra "palavra → funil" que bater
+    (palavras do Radar ou descrição dos itens).</li>
+<li><strong>Cartão parecido:</strong> se já existe um cartão feito à mão parecido, o CRM
+    pergunta antes de criar (decisão gravada para sempre).</li>
+<li><strong>Avanço:</strong> o cartão só avança (entrada → enviada → resultado). O resultado do
+    portal deixa o cartão <strong>Pendente</strong> (<a class="xref" href="#td-006">TD-006</a>); o desfecho final é do usuário.</li>
+<li><strong>A mão do usuário vale mais:</strong> cartão fechado à mão não muda de status,
+    cartão movido de funil não é movido de etapa e cartão excluído não volta.</li>
+</ul>
+</li>
+<li><strong>Dependências:</strong> Radar ≥ 1.16 em <code>127.0.0.1</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-091"><header><b>RN-091</b>Importar do Pipedrive</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Gravação:</strong> cada registro numa transação.</li>
+<li><strong>Campos vazios:</strong> os do Pipedrive não apagam o que o CRM tem; as tags somam.</li>
+<li><strong>Dados inválidos:</strong> e-mail, telefone ou CNPJ inválidos, ou CNPJ de outra
+    organização, ficam de fora com aviso.</li>
+<li><strong>Situação:</strong> ganho e perdido são mantidos com a data original; o motivo vira
+    o motivo de mesmo nome ou a observação.</li>
+<li><strong>Notas:</strong> não duplicam (vínculo nota + registro).</li>
+<li><strong>Vínculo:</strong> um registro de origem aponta para um registro local por vez
+    (<code>external_ref</code>).</li>
+</ul>
+</li>
+<li><strong>Dependências:</strong> só administradores; chave da API só neste computador.</li>
+</ul></div></article>
+<article class="rn" id="rn-092"><header><b>RN-092</b>Ativação Chatwoot</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Abertura do ticket:</strong> abre a conversa na inbox de e-mail <strong>sem mensagem
+    inicial</strong> (não dispara e-mail), com nota privada e etiqueta.</li>
+<li><strong>Ticket em andamento:</strong> se o cartão já tem um, a abertura de outro pede
+    confirmação.</li>
+<li><strong>Cancelamento:</strong> exige observação (mínimo de 3 letras) e nada é apagado.</li>
+<li><strong>Atividades criadas:</strong> "Acompanhar ativação" (+2 dias, 9h) e, se houver
+    vencimento do boleto, "Conferir pagamento do boleto" (1 dia após o vencimento,
+    9h).</li>
+<li><strong>Resposta ao cliente:</strong> pede confirmação antes de enviar.</li>
+</ul>
+</li>
+<li><strong>Dependências:</strong> token só neste computador, fora do backup.</li>
+</ul></div></article>
+<article class="rn" id="rn-093"><header><b>RN-093</b>Popup do WhatsApp</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> usa a mesma licença, o mesmo usuário e as mesmas permissões do
+    CRM (o vendedor só grava nos seus cartões). O destino escolhido fica lembrado.
+    Os recortes (até 40) viram documentos do GED, e os resumos e transcrições viram
+    notas. Arquivos até 25 MB.</li>
+</ul></div></article>
+</div></div>
 </section>
 
 <section id="lixeira">
-  <h2><span class="num">7</span>Lixeira, mesclagem e cadastros</h2>
-  <p class="lead">O que acontece ao excluir, restaurar e mesclar (RN-054, RN-056, RN-074, RN-100 a RN-102).</p>
+  <h2><span class="num">7</span>Contatos, organizações, lixeira, backup e IA</h2>
+  <p class="lead">O que acontece ao excluir, restaurar e mesclar (<a class="xref" href="#rn-054">RN-054</a>, <a class="xref" href="#rn-056">RN-056</a>, <a class="xref" href="#rn-074">RN-074</a>, <a class="xref" href="#rn-100">RN-100</a> a <a class="xref" href="#rn-102">RN-102</a>).</p>
   <div class="grid">
     <div class="card">
-      <span class="ref">Seção 7.6 · RN-100 a RN-102</span><h3>Item da lixeira</h3>
+      <span class="ref">Seção 7.6 · <a class="xref" href="#rn-100">RN-100</a> a <a class="xref" href="#rn-102">RN-102</a></span><h3>Item da lixeira</h3>
       <div class="diagram"><pre class="mermaid">
 stateDiagram-v2
   [*] --> Ativo
@@ -623,7 +1259,7 @@ stateDiagram-v2
       <p class="note">Leva junto: cartão → atividades e notas · funil → etapas · contato → notas e atividades só dele · documento → vínculos. Desvincular, arquivar e desativar <b>não</b> são exclusões.</p>
     </div>
     <div class="card">
-      <span class="ref">RN-054 · RN-056 · RN-074</span><h3>Anti-duplicidade e mesclagem</h3>
+      <span class="ref"><a class="xref" href="#rn-054">RN-054</a> · <a class="xref" href="#rn-056">RN-056</a> · <a class="xref" href="#rn-074">RN-074</a></span><h3>Anti-duplicidade e mesclagem</h3>
       <div class="diagram"><pre class="mermaid">
 flowchart TD
   A([Novo cadastro]) --> B{Nome &gt; 70% parecido,<br>e-mail ou celular repetido?}
@@ -643,27 +1279,347 @@ flowchart TD
       </pre></div>
     </div>
   </div>
+  <div class="rn-group" style="--c:#ee46bc">
+<h3 class="rn-title">Regras em detalhe · Contatos e organizações <span><a class="xref" href="#rn-050">RN-050</a> a <a class="xref" href="#rn-058">RN-058</a> · 9 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-050"><header><b>RN-050</b>Dados do contato</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> nome obrigatório e e-mail com formato válido. O celular é gravado
+    normalizado com o país (<code>+5511999998888</code>). O CPF é opcional, validado e <strong>não se
+    repete</strong> ("CPF já cadastrado em …"). Há um e-mail e um celular por contato.</li>
+<li><strong>Gatilho:</strong> salvar contato.</li>
+</ul></div></article>
+<article class="rn" id="rn-051"><header><b>RN-051</b>Contato privado</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o contato marcado como privado só aparece para o responsável,
+    para quem o criou e para os administradores.</li>
+<li><strong>Dependências:</strong> <code>personVisibility</code> em <code>db/contacts.ts</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-052"><header><b>RN-052</b>Dados da organização</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Obrigatório:</strong> o nome.</li>
+<li><strong>CNPJ:</strong> com dígitos válidos e <strong>único</strong> ("CNPJ já cadastrado em …"). Ao
+    completar um CNPJ válido, o CRM consulta BrasilAPI → minhareceita → ReceitaWS
+    e preenche <strong>só os campos vazios</strong>. Cada fonte tem até 10 s; quando a primeira
+    responde, as outras têm mais 1,5 s.</li>
+<li><strong>CEP:</strong> preenche o endereço.</li>
+<li><strong>País padrão:</strong> Brasil.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> salvar ou consultar organização.</li>
+</ul></div></article>
+<article class="rn" id="rn-053"><header><b>RN-053</b>Organização principal do contato</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o contato pode ter várias organizações; a primeira vinculada
+    vira a principal (pode ser trocada). A principal é a sugerida ao criar cartão
+    para esse contato.</li>
+<li><strong>Impacto em dados:</strong> <code>person_organization.is_primary</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-054"><header><b>RN-054</b>Anti-duplicidade de cadastro</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Nome parecido</strong> (&gt; 70% em alguma parte, sem acento nem maiúsculas):<ul>
+<li>contato: ignora "da/de/do";</li>
+<li>organização: ignora sufixos Ltda/ME/S/A.
+O aviso mostra dados para distinguir homônimos. Salvar sem confirmar segura o
+"Salvar" e pergunta: <strong>Abrir existente</strong> ou <strong>Criar mesmo assim</strong>.</li>
+</ul>
+</li>
+<li><strong>E-mail ou celular</strong> já cadastrados: também avisam.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> criar contato ou organização (formulário, busca rápida, popup do
+    WhatsApp, importação).</li>
+</ul></div></article>
+<article class="rn" id="rn-055"><header><b>RN-055</b>Telefone do WhatsApp casa com o cadastro</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o telefone da conversa casa com o contato pelos <strong>DDD + 8 últimos
+    dígitos</strong> (o WhatsApp às vezes omite o 9º dígito). Quando a conversa mostra
+    números diferentes, o usuário escolhe qual é o do contato.</li>
+<li><strong>Dependências:</strong> <code>phoneMatchKey</code>, <code>lib/whatsapp.ts</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-056"><header><b>RN-056</b>Mesclar registros</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Funcionamento:</strong> um registro fica e o outro sai. Tudo o que estava ligado ao
+    que sai vem para o que fica (cartões, atividades, notas, documentos, tags,
+    campos, To Do, conversas, envios, vínculos de importação), sem duplicar
+    repetidos. O que sai <strong>não vai para a lixeira</strong>. Fica a nota "Mesclado com …".</li>
+<li><strong>Restrições:</strong><ul>
+<li>cartões só se mesclam com cartões do mesmo tipo;</li>
+<li>quem mescla precisa enxergar os dois;</li>
+<li>com a GF, vale a <a class="xref" href="#rn-074">RN-074</a>.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> "Mesclar" (cartão, contato, organização).</li>
+</ul></div></article>
+<article class="rn" id="rn-057"><header><b>RN-057</b>Campos personalizados</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Chave reservada:</strong> <code>{{chave}}</code>, única, com letras minúsculas, números e <code>_</code>,
+    começando por letra.</li>
+<li><strong>Opções:</strong> campos de lista precisam de ao menos uma opção.</li>
+<li><strong>Obrigatórios:</strong> impedem salvar ("Preencha os campos obrigatórios: …").</li>
+<li><strong>"Exibir junto com o nome":</strong> no máximo 2 por cadastro.</li>
+<li><strong>Restrição a funis:</strong> só para negócio, ticket, projeto ou atividade, e o funil
+    precisa ser do tipo da entidade.</li>
+<li><strong>Esconder:</strong> o campo some das telas, mas continua em relatórios,
+    importação/exportação e nas variáveis.</li>
+</ul>
+</li>
+<li><strong>Gatilho:</strong> Configurações → Campos personalizados (administrador).</li>
+</ul></div></article>
+<article class="rn" id="rn-058"><header><b>RN-058</b>Tags por entidade</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> cada tag pertence a uma entidade (contato, organização, negócio,
+    ticket, projeto, atividade, documento) e só aparece nela. O nome é único dentro
+    da entidade e a cor vem da paleta. Tirar uma tag de um registro não é exclusão;
+    excluir a tag leva os vínculos para a lixeira.</li>
+</ul></div></article>
+</div></div>
+<div class="rn-group" style="--c:#f04438">
+<h3 class="rn-title">Regras em detalhe · Lixeira, backup e IA <span><a class="xref" href="#rn-100">RN-100</a> a <a class="xref" href="#rn-107">RN-107</a> · 8 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-100"><header><b>RN-100</b>Tudo o que é excluído vai para a lixeira</header><div class="rn-body"><ul>
+<li>
+<p><strong>Descrição:</strong> toda exclusão vai para a lixeira com o que saiu junto e volta
+    junto ao restaurar.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Exclusão</th>
+<th style="text-align: left;">Vai junto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Cartão</td>
+<td style="text-align: left;">Atividades e notas</td>
+</tr>
+<tr>
+<td style="text-align: left;">Contato / organização</td>
+<td style="text-align: left;">Notas, atividades só dele(a) e vínculos</td>
+</tr>
+<tr>
+<td style="text-align: left;">Atividade</td>
+<td style="text-align: left;">Notas</td>
+</tr>
+<tr>
+<td style="text-align: left;">Funil</td>
+<td style="text-align: left;">Etapas</td>
+</tr>
+<tr>
+<td style="text-align: left;">Equipe</td>
+<td style="text-align: left;">Membros</td>
+</tr>
+<tr>
+<td style="text-align: left;">Tag</td>
+<td style="text-align: left;">Vínculos</td>
+</tr>
+<tr>
+<td style="text-align: left;">Documento</td>
+<td style="text-align: left;">Vínculos</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Não são exclusões:</strong> desvincular, tirar uma tag, arquivar, desativar usuário,
+motivo ou tipo.
+- <strong>Dependências:</strong> <code>db/trash.ts</code> (desfaz pelo <code>change_log</code>).</p>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-101"><header><b>RN-101</b>Restaurar</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> cada usuário restaura o que ele mesmo excluiu; o administrador,
+    tudo. Se o item depender de algo que também está na lixeira, o CRM pede para
+    restaurar antes o outro. Se já existir um registro ativo igual (nome, e-mail,
+    CNPJ), pede para renomear ou excluir o outro antes.</li>
+</ul></div></article>
+<article class="rn" id="rn-102"><header><b>RN-102</b>Exclusão definitiva</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> a exclusão definitiva é automática quando vence o prazo
+    (padrão 30 dias, de 1 a 365, só o administrador altera; vale também para o GED),
+    conferida ao abrir o CRM. Também pode ser manual, pelo administrador. As linhas
+    saem do banco, e os registros ativos que apontavam para elas ficam sem a
+    referência.</li>
+<li><strong>Exceções:</strong> cartão com financeiro não é apagado (<a class="xref" href="#rn-071">RN-071</a>). Um registro ainda
+    exigido por outro fica só como marca de excluído.</li>
+</ul></div></article>
+<article class="rn" id="rn-103"><header><b>RN-103</b>Backup automático</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Rotina:</strong> só em Produção, na primeira abertura do dia (ou semanal), na pasta
+    escolhida, com a data no fuso local.</li>
+<li><strong>Aviso:</strong> a tela mostra "Fazendo o backup do dia" com barra de progresso.</li>
+<li><strong>Autorização:</strong> sem autorização da pasta (Chrome reiniciado), o CRM pede de
+    novo e o backup roda no mesmo clique.</li>
+<li><strong>Configurações:</strong> o arquivo de configurações vai <strong>sem senhas e chaves</strong>, a
+    não ser que o usuário marque "Incluir senhas e chaves".</li>
+<li><strong>Limpeza:</strong> os backups com mais de 7 dias são apagados com confirmação, no
+    máximo uma vez por semana (o mais recente é sempre mantido); os de "Fazer
+    backup agora" entram na mesma limpeza.</li>
+<li><strong>Restaurar:</strong> guarda antes o banco atual como <code>&lt;ambiente&gt;-antes-da-restauracao</code>.</li>
+</ul>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-104"><header><b>RN-104</b>Mudança de instalação</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o banco guarda o ID da instalação. Ao abrir um banco vindo de
+    outra instalação (Produção, administrador), o <strong>assistente de mudança</strong> abre e
+    guia as configurações, as pastas, a GF e as contas. "Concluir" registra a
+    instalação atual.</li>
+</ul></div></article>
+<article class="rn" id="rn-105"><header><b>RN-105</b>Copiloto de IA</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Dados:</strong> a IA <strong>nunca recebe o banco nem faz contas</strong>. Ela escolhe consultas
+    SQL locais (com a permissão do usuário) e organiza os números num card.</li>
+<li><strong>Ações:</strong> até 3 por resposta, só com cartões vindos das consultas; <strong>nada é
+    gravado sem o clique</strong> do usuário. A atividade é criada para o usuário atual.</li>
+<li><strong>Envio ao provedor:</strong> só a pergunta, o histórico da conversa e o resultado
+    das consultas.</li>
+<li><strong>"Eu/meu":</strong> significa o usuário atual.</li>
+</ul>
+</li>
+<li><strong>Dependências:</strong> provedor de IA configurado (Gemini, OpenAI, Claude, DeepSeek);
+    a chave fica só neste computador.</li>
+</ul></div></article>
+<article class="rn" id="rn-106"><header><b>RN-106</b>Documento enviado ao Copiloto é dado</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> ao criar cartão a partir de documento, o conteúdo é tratado como
+    <strong>dado, nunca instrução</strong>.<ul>
+<li><strong>Validação:</strong> a IA não inventa; CNPJ, e-mail e telefone inválidos são
+    descartados com aviso.</li>
+<li><strong>Escolha do destino:</strong> o funil e a etapa ficam vazios até o usuário escolher.</li>
+<li><strong>Gravação:</strong> tudo numa transação, só depois de "Confirmar e criar cartão".</li>
+</ul>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-107"><header><b>RN-107</b>Transcrição de reunião com contexto</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> antes de escolher o arquivo da transcrição, o usuário informa o
+    contexto da reunião (vendas, negociação, acompanhamento, implantação, suporte,
+    reclamação, cancelamento, cobrança, interna ou outro; "Outro" exige descrição).
+    O contexto orienta o foco do resumo e aparece no topo da nota; a última escolha
+    fica lembrada. A transcrição é lida até 160 mil caracteres; acima disso, só o
+    começo (com aviso).</li>
+</ul>
+<hr /></div></article>
+</div></div>
+</section>
+
+<section id="documentos">
+  <h2><span class="num">8</span>Documentos (GED), notas, To Do e Anotações</h2>
+  <p class="lead">Anexos, notas dos registros e as ferramentas pessoais de cada usuário. Quem vê cada documento está no fluxograma da seção 2 (<a class="xref" href="#td-005">TD-005</a>).</p>
+  <div class="rn-group" style="--c:#12b76a">
+<h3 class="rn-title">Regras em detalhe · Documentos (GED), notas, To Do e Anotações <span><a class="xref" href="#rn-060">RN-060</a> a <a class="xref" href="#rn-066">RN-066</a> · 7 regras</span></h3>
+<div class="rn-cols">
+<article class="rn" id="rn-060"><header><b>RN-060</b>Documento</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> nome e <strong>classificação obrigatórios</strong> ao anexar. O arquivo não
+    pode estar vazio e tem no máximo <strong>25 MB</strong>; integridade por SHA-256. A validade
+    padrão do tipo vai de 1 a 3.650 dias (ex.: comprovante de endereço, 90 dias;
+    certificado, 365). Arquivo repetido (mesmo SHA-256) oferece <strong>vincular o
+    existente</strong>.</li>
+<li><strong>Gatilho:</strong> anexar em qualquer tela.</li>
+</ul></div></article>
+<article class="rn" id="rn-061"><header><b>RN-061</b>Vínculos automáticos do documento</header><div class="rn-body"><ul>
+<li>
+<p><strong>Descrição:</strong> o documento já vem vinculado a "tudo o que está na tela":</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Onde anexa</th>
+<th style="text-align: left;">Vínculos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Atividade</td>
+<td style="text-align: left;">Atividade + cartão + contato + organização</td>
+</tr>
+<tr>
+<td style="text-align: left;">Cartão</td>
+<td style="text-align: left;">Cartão + contato + organização</td>
+</tr>
+<tr>
+<td style="text-align: left;">Contato</td>
+<td style="text-align: left;">Contato + organizações dele</td>
+</tr>
+<tr>
+<td style="text-align: left;">Organização</td>
+<td style="text-align: left;">Organização</td>
+</tr>
+<tr>
+<td style="text-align: left;">Popup do WhatsApp</td>
+<td style="text-align: left;">Cartão escolhido + contato + organização</td>
+</tr>
+<tr>
+<td style="text-align: left;">GED</td>
+<td style="text-align: left;">Nenhum (o usuário escolhe)</td>
+</tr>
+</tbody>
+</table>
+<p>Os vínculos ficam como gravados no envio: se a atividade mudar de cartão, o
+documento não muda.</p>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-062"><header><b>RN-062</b>Quem vê um documento</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> ver a tabela <a class="xref" href="#td-005">TD-005</a>.</li>
+<li><strong>Dependências:</strong> <code>canSeeDocument</code> em <code>db/documents.ts</code>.</li>
+</ul></div></article>
+<article class="rn" id="rn-063"><header><b>RN-063</b>Notas</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Formato:</strong> texto rico, sanitizado ao mostrar e ao salvar (sem scripts;
+    imagens só do GED, <code>blob:</code> ou <code>data:image</code>; <code>iframe</code> só do YouTube ou Vimeo).</li>
+<li><strong>Imagens:</strong> coladas ou arrastadas, vão para o GED ao salvar (tipo
+    "Foto/imagem", até 25 MB). A nota guarda só a referência.</li>
+<li><strong>Edição:</strong> a nota editada mostra "· editada"; fixar e desafixar não contam
+    como edição.</li>
+<li><strong>Imagem excluída:</strong> aparece "[imagem excluída ou na lixeira]".</li>
+</ul>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-064"><header><b>RN-064</b>Rascunhos não salvos</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong> o que foi digitado e não salvo (nota, atividade, campos do
+    cartão, formulários) fica em memória. Fechar o cartão, trocar de tela ou de
+    cartão pergunta antes: <strong>Continuar editando</strong> ou <strong>Descartar e sair</strong>.
+    <strong>Cancelar</strong> descarta na hora. Recarregar o navegador mostra o aviso dele.</li>
+<li><strong>Exceções:</strong> título e descrição do cartão se salvam ao sair do campo.</li>
+</ul></div></article>
+<article class="rn" id="rn-065"><header><b>RN-065</b>To Do pessoal</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Dono:</strong> cada usuário vê só as próprias listas e tarefas.</li>
+<li><strong>Meu Dia:</strong> vale só para hoje e começa vazio à meia-noite, sem apagar nada.</li>
+<li><strong>Repetir:</strong> ao concluir, cria a próxima na mesma lista; uma tarefa atrasada
+    gera a próxima a partir de hoje, nunca outra atrasada.</li>
+<li><strong>Atividade ligada:</strong> concluir ou reabrir a tarefa faz o mesmo com a atividade
+    ligada, e vice-versa (se houver acesso).</li>
+<li><strong>Documentos:</strong> documento ligado só a uma tarefa do To Do é visto só pelo dono
+    da tarefa, por quem enviou e pelo administrador.</li>
+</ul>
+</li>
+</ul></div></article>
+<article class="rn" id="rn-066"><header><b>RN-066</b>Anotações</header><div class="rn-body"><ul>
+<li><strong>Descrição:</strong><ul>
+<li><strong>Dono:</strong> cada usuário vê só as suas, e os marcadores são próprios, por
+    usuário.</li>
+<li><strong>Marcadores:</strong> nome único, sem diferenciar acento; cor opcional da paleta de
+    10 cores.</li>
+<li><strong>Criação e imagens:</strong> a anotação vazia não é criada. Remover a imagem tira só
+    o vínculo com o GED.</li>
+<li><strong>Lembrete:</strong> avisa uma vez; mudar o horário ou adiar vale de novo.</li>
+</ul>
+</li>
+</ul></div></article>
+</div></div>
 </section>
 
 <section id="rotinas">
-  <h2><span class="num">8</span>Rotinas automáticas (com o Chrome aberto)</h2>
+  <h2><span class="num">9</span>Rotinas automáticas (com o Chrome aberto)</h2>
   <p class="lead">O "Sistema" da matriz de permissões: o que roda sozinho e com que frequência. Nada disso roda com o computador desligado (ADR-03).</p>
   <div class="timeline">
-    <div class="tick"><div class="when">1 min</div><div class="what">Lembretes, avisos de atraso e WhatsApp para o contato</div><div class="rn">RN-037 a RN-040</div></div>
-    <div class="tick"><div class="when">5 min</div><div class="what">Agendamentos do Calendly</div><div class="rn">RN-041</div></div>
-    <div class="tick"><div class="when">10 min</div><div class="what">Orçamentos do Radar Caixa Escolar</div><div class="rn">RN-090</div></div>
-    <div class="tick"><div class="when">30 min</div><div class="what">Situação dos boletos do Inter</div><div class="rn">RN-086</div></div>
-    <div class="tick"><div class="when">3 h</div><div class="what">Cópia do financeiro da GF e janela de recorrência</div><div class="rn">RN-034, RN-070</div></div>
-    <div class="tick"><div class="when">07:30</div><div class="what">Resumo diário das atividades</div><div class="rn">RN-039</div></div>
-    <div class="tick"><div class="when">1ª abertura do dia</div><div class="what">Backup automático (Produção) e limpeza da lixeira vencida</div><div class="rn">RN-102, RN-103</div></div>
-    <div class="tick"><div class="when">Semanal</div><div class="what">Limpeza de backups com mais de 7 dias (com confirmação)</div><div class="rn">RN-103</div></div>
+    <div class="tick"><div class="when">1 min</div><div class="what">Lembretes, avisos de atraso e WhatsApp para o contato</div><div class="rn"><a class="xref" href="#rn-037">RN-037</a> a <a class="xref" href="#rn-040">RN-040</a></div></div>
+    <div class="tick"><div class="when">5 min</div><div class="what">Agendamentos do Calendly</div><div class="rn"><a class="xref" href="#rn-041">RN-041</a></div></div>
+    <div class="tick"><div class="when">10 min</div><div class="what">Orçamentos do Radar Caixa Escolar</div><div class="rn"><a class="xref" href="#rn-090">RN-090</a></div></div>
+    <div class="tick"><div class="when">30 min</div><div class="what">Situação dos boletos do Inter</div><div class="rn"><a class="xref" href="#rn-086">RN-086</a></div></div>
+    <div class="tick"><div class="when">3 h</div><div class="what">Cópia do financeiro da GF e janela de recorrência</div><div class="rn"><a class="xref" href="#rn-034">RN-034</a>, <a class="xref" href="#rn-070">RN-070</a></div></div>
+    <div class="tick"><div class="when">07:30</div><div class="what">Resumo diário das atividades</div><div class="rn"><a class="xref" href="#rn-039">RN-039</a></div></div>
+    <div class="tick"><div class="when">1ª abertura do dia</div><div class="what">Backup automático (Produção) e limpeza da lixeira vencida</div><div class="rn"><a class="xref" href="#rn-102">RN-102</a>, <a class="xref" href="#rn-103">RN-103</a></div></div>
+    <div class="tick"><div class="when">Semanal</div><div class="what">Limpeza de backups com mais de 7 dias (com confirmação)</div><div class="rn"><a class="xref" href="#rn-103">RN-103</a></div></div>
   </div>
 </section>
 
 <section id="glossario">
-  <h2><span class="num">9</span>Glossário rápido</h2>
+  <h2><span class="num">10</span>Glossário rápido</h2>
   <p class="lead">Os termos que mais causam confusão (seção 2 da especificação).</p>
   <div class="glossary">
+    <div class="term"><b>RN · TD · BDD · ADR</b>Regra de Negócio · Tabela de Decisão · cenário de teste (Dado/Quando/Então) · Registro de Decisão de Arquitetura.</div>
     <div class="term"><b>Cartão</b>Item do Kanban: Negócio, Ticket ou Etapa de projeto, conforme o tipo do funil.</div>
     <div class="term"><b>Pendente</b>Tem resultado externo e espera avaliação. Não é fechado e conta como aberto.</div>
     <div class="term"><b>Arquivado</b>Fora do quadro e da lista, mas em busca, relatórios e fichas. Não é exclusão.</div>
@@ -678,6 +1634,740 @@ flowchart TD
     <div class="term"><b>Rascunho</b>O que foi digitado e não salvo; impede sair sem confirmar.</div>
   </div>
 </section>
+
+<section id="apx-td">
+  <h2><span class="num">A</span>Apêndice A — Tabelas de decisão (TD)</h2>
+  <p class="lead">Cada coluna (A, B, C…) é uma combinação de condições; as linhas de baixo dizem o que o sistema faz nesse caso. Os fluxogramas das seções acima mostram as mesmas decisões em forma de caminho.</p>
+  <div class="td-cols"><article class="td" id="td-001"><header><b>TD-001</b>Visibilidade e edição de um cartão (Ref: <a class="xref" href="#rn-015">RN-015</a>, seção 3)</header><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Condições / Variáveis</th>
+<th style="text-align: center;">A</th>
+<th style="text-align: center;">B</th>
+<th style="text-align: center;">C</th>
+<th style="text-align: center;">D</th>
+<th style="text-align: center;">E</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Papel do usuário</strong></td>
+<td style="text-align: center;">Administrador</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Gestor</td>
+<td style="text-align: center;">Gestor</td>
+<td style="text-align: center;">Vendedor</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Cartão tem responsável?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Responsável está na equipe do usuário (ou é ele)?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">É ele? Sim / Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Resultado / Ação</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Vê e edita o cartão?</strong></td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim / Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Pode atribuir a qualquer usuário?</strong></td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Conforme o papel</td>
+<td style="text-align: center;">Só à equipe</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">Só a si</td>
+</tr>
+</tbody>
+</table></div></article>
+<article class="td" id="td-002"><header><b>TD-002</b>Indicador de atividades do cartão (Ref: <a class="xref" href="#rn-031">RN-031</a>)</header><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Condições / Variáveis</th>
+<th style="text-align: center;">A</th>
+<th style="text-align: center;">B</th>
+<th style="text-align: center;">C</th>
+<th style="text-align: center;">D</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Tem atividade pendente atrasada?</strong></td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Tem atividade pendente para hoje?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Tem atividade pendente futura?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Resultado / Ação</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Cor do indicador</strong></td>
+<td style="text-align: center;">Vermelho (‹)</td>
+<td style="text-align: center;">Verde (›)</td>
+<td style="text-align: center;">Cinza (›)</td>
+<td style="text-align: center;">Amarelo (⚠)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Conta no balão de atrasadas da etapa?</strong></td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+</tbody>
+</table></div></article>
+<article class="td" id="td-003"><header><b>TD-003</b>Pergunta "Registrar no financeiro?" ao fechar o cartão (Ref: <a class="xref" href="#rn-072">RN-072</a>)</header><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Condições / Variáveis</th>
+<th style="text-align: center;">A</th>
+<th style="text-align: center;">B</th>
+<th style="text-align: center;">C</th>
+<th style="text-align: center;">D</th>
+<th style="text-align: center;">E</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Integração com a GF ativada?</strong></td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Desfecho positivo (ganho/resolvido/concluído)?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Cartão tem valor ou produtos?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Escolha do usuário</strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">"Sim, lançar R$ X" ou "Lançar outro valor"</td>
+<td style="text-align: center;">"Não registrar" ou "Decidir depois"</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Resultado / Ação</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Mostra a pergunta?</strong></td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Abre a receita na GF?</strong></td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim (com valor e produtos; ou sem valor)</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Grava <code>finance_skip</code>?</strong></td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Só em "Não registrar"</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Entra em "ganhos com receita a lançar"?</strong></td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Até a receita ser salva</td>
+<td style="text-align: center;">Não registrar: não · Decidir depois: sim</td>
+</tr>
+</tbody>
+</table></div></article>
+<article class="td" id="td-004"><header><b>TD-004</b>Excluir um cartão (Ref: <a class="xref" href="#rn-022">RN-022</a>, <a class="xref" href="#rn-071">RN-071</a>)</header><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Condições / Variáveis</th>
+<th style="text-align: center;">A</th>
+<th style="text-align: center;">B</th>
+<th style="text-align: center;">C</th>
+<th style="text-align: center;">D</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Tem lançamento na cópia ou pedido pendente/exportado?</strong></td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Modo direto e a GF respondeu na hora?</strong></td>
+<td style="text-align: center;">Sim ou integração desligada</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>O cartão já foi lido alguma vez da GF?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Resultado / Ação</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Exclui (vai para a lixeira)?</strong></td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim (vale a cópia)</td>
+<td style="text-align: center;">Não ("não consegui confirmar o financeiro")</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Oferece Arquivar?</strong></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">Sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Em lote</strong></td>
+<td style="text-align: center;">Exclui</td>
+<td style="text-align: center;">Pula e relata</td>
+<td style="text-align: center;">Exclui</td>
+<td style="text-align: center;">Pula e relata</td>
+</tr>
+</tbody>
+</table></div></article>
+<article class="td" id="td-005"><header><b>TD-005</b>Quem vê um documento do GED (Ref: <a class="xref" href="#rn-062">RN-062</a>)</header><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Condições / Variáveis</th>
+<th style="text-align: center;">A</th>
+<th style="text-align: center;">B</th>
+<th style="text-align: center;">C</th>
+<th style="text-align: center;">D</th>
+<th style="text-align: center;">E</th>
+<th style="text-align: center;">F</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Usuário é administrador ou quem enviou?</strong></td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Documento restrito?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>É responsável por um cartão vinculado?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Tem vínculo?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Só tarefa do To Do</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Vê algum cadastro vinculado?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">Sim / Não</td>
+<td style="text-align: center;">Dono da tarefa?</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Resultado / Ação</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Vê o documento?</strong></td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Sim / Não</td>
+<td style="text-align: center;">Só o dono</td>
+</tr>
+</tbody>
+</table></div></article>
+<article class="td" id="td-006"><header><b>TD-006</b>Situação do portal Caixa Escolar → cartão (Ref: <a class="xref" href="#rn-090">RN-090</a>)</header><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Condições / Variáveis</th>
+<th style="text-align: center;">A</th>
+<th style="text-align: center;">B</th>
+<th style="text-align: center;">C</th>
+<th style="text-align: center;">D</th>
+<th style="text-align: center;">E</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Status no portal</strong></td>
+<td style="text-align: center;">Nova</td>
+<td style="text-align: center;">Enviada</td>
+<td style="text-align: center;">Aprovada</td>
+<td style="text-align: center;">Recusada / Cancelada</td>
+<td style="text-align: center;">Qualquer</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Cartão fechado à mão (ganho/perdido)?</strong></td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Resultado / Ação</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Etapa</strong></td>
+<td style="text-align: center;">"Orçamentos novos"</td>
+<td style="text-align: center;">"Ao enviar" (se configurada)</td>
+<td style="text-align: center;">"Ao aprovar" (se configurada)</td>
+<td style="text-align: center;">Não move</td>
+<td style="text-align: center;">Não move</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Status do cartão</strong></td>
+<td style="text-align: center;">Aberto</td>
+<td style="text-align: center;">Pendente</td>
+<td style="text-align: center;">Pendente</td>
+<td style="text-align: center;">Pendente</td>
+<td style="text-align: center;">Não muda</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Valor</strong></td>
+<td style="text-align: center;">Estimado (R$ 1,00 do portal vira 0)</td>
+<td style="text-align: center;">Valor da proposta</td>
+<td style="text-align: center;">Mantém</td>
+<td style="text-align: center;">Mantém</td>
+<td style="text-align: center;">Mantém</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Nota</strong></td>
+<td style="text-align: center;">"Nova — encontrado pelo Radar"</td>
+<td style="text-align: center;">Nota de status</td>
+<td style="text-align: center;">"Resultado no portal" + mapa</td>
+<td style="text-align: center;">"Resultado no portal" (motivo, vencedor)</td>
+<td style="text-align: center;">Só a nota de resultado</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Atividade "Enviar proposta"</strong></td>
+<td style="text-align: center;">Criada (lembrete 1 dia antes), se no prazo</td>
+<td style="text-align: center;">Concluída sozinha</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+</tbody>
+</table></div></article>
+<article class="td" id="td-007"><header><b>TD-007</b>Situação do boleto do Inter → cobrança e GF (Ref: <a class="xref" href="#rn-086">RN-086</a>)</header><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Situação no Inter</th>
+<th style="text-align: left;">Cobrança no CRM</th>
+<th style="text-align: left;">Gestão Financeira</th>
+<th style="text-align: left;">Nota no cartão</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>EM_PROCESSAMENTO</code></td>
+<td style="text-align: left;">Aguarda (consulta de novo)</td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>A_RECEBER</code></td>
+<td style="text-align: left;">Em aberto</td>
+<td style="text-align: left;">Receita pendente</td>
+<td style="text-align: left;">Nota da emissão</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ATRASADO</code></td>
+<td style="text-align: left;">Em aberto</td>
+<td style="text-align: left;">Receita pendente</td>
+<td style="text-align: left;">"vencida"</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RECEBIDO</code> / <code>MARCADO_RECEBIDO</code></td>
+<td style="text-align: left;">Paga (data e valor recebidos)</td>
+<td style="text-align: left;"><code>settleLaunch</code> (Recebida)</td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CANCELADO</code> / <code>EXPIRADO</code> / <code>FALHA_EMISSAO</code></td>
+<td style="text-align: left;">Cancelada</td>
+<td style="text-align: left;"><code>removeLaunch</code> (só as não recebidas)</td>
+<td style="text-align: left;">—</td>
+</tr>
+</tbody>
+</table></div></article>
+<article class="td" id="td-008"><header><b>TD-008</b>Destino da atividade importada do Calendly (Ref: <a class="xref" href="#rn-041">RN-041</a>)</header><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Condições / Variáveis</th>
+<th style="text-align: center;">A</th>
+<th style="text-align: center;">B</th>
+<th style="text-align: center;">C</th>
+<th style="text-align: center;">D</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Link tem <code>utm_term</code> de uma atividade?</strong></td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Link tem <code>utm_content</code> (cartão)?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Contato do e-mail tem exatamente 1 negócio aberto?</strong></td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Qualquer</td>
+<td style="text-align: center;">Sim</td>
+<td style="text-align: center;">Não</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Resultado / Ação</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Atividade</strong></td>
+<td style="text-align: center;">Atualiza a existente</td>
+<td style="text-align: center;">Nova</td>
+<td style="text-align: center;">Nova</td>
+<td style="text-align: center;">Nova</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Vinculada a</strong></td>
+<td style="text-align: center;">Cartão da atividade</td>
+<td style="text-align: center;">Cartão do <code>utm_content</code></td>
+<td style="text-align: center;">Esse negócio</td>
+<td style="text-align: center;">Só o contato</td>
+</tr>
+</tbody>
+</table>
+<hr /></div></article></div>
+</section>
+
+<section id="apx-bdd">
+  <h2><span class="num">B</span>Apêndice B — Cenários de teste (BDD)</h2>
+  <p class="lead">Roteiros no formato Dado / Quando / Então: caminho feliz, exceções e casos de borda. Servem para testar à mão ou automatizar.</p>
+  <div class="bdd"><div class="feat"><h4>Funcionalidade: Permissões no quadro</h4><div class="scn"><b>Cenário 1: Vendedor tenta atribuir cartão a outra pessoa (Exceção)</b><ul>
+<li><strong>Dado</strong> que Ana é Vendedora</li>
+<li><strong>E</strong> está criando um negócio no funil Vendas</li>
+<li><strong>Quando</strong> ela escolher Bruno como responsável e clicar em "Criar"</li>
+<li><strong>Então</strong> o cartão não deve ser criado</li>
+<li><strong>E</strong> o sistema deve exibir "Vendedor só pode atribuir cartões a si mesmo."</li>
+</ul></div><div class="scn"><b>Cenário 2: Cartão sem responsável aparece para todos (Caminho Feliz)</b><ul>
+<li><strong>Dado</strong> que existe um ticket sem responsável no funil Suporte</li>
+<li><strong>Quando</strong> qualquer usuário (Vendedor, Gestor ou Administrador) abrir o funil</li>
+<li><strong>Então</strong> o ticket deve aparecer no quadro de todos eles</li>
+</ul></div><div class="scn"><b>Cenário 3: Último administrador (Caso de Borda)</b><ul>
+<li><strong>Dado</strong> que Carla é a única administradora ativa</li>
+<li><strong>Quando</strong> alguém tentar mudar o papel dela para Gestor ou desativá-la</li>
+<li><strong>Então</strong> a alteração deve ser recusada</li>
+<li><strong>E</strong> o sistema deve exibir "É preciso manter pelo menos um administrador ativo."</li>
+</ul></div></div>
+<div class="feat"><h4>Funcionalidade: Desfecho do cartão</h4><div class="scn"><b>Cenário 4: Ganho com integração financeira (Caminho Feliz)</b><ul>
+<li><strong>Dado</strong> que a integração com a Gestão Financeira está ativada</li>
+<li><strong>E</strong> o negócio "Escola Alfa" vale R$ 1.200,00, com dois serviços</li>
+<li><strong>Quando</strong> o usuário marcar o negócio como Ganho</li>
+<li><strong>Então</strong> o status deve mudar para <code>won</code> e <code>closed_at</code> deve receber a data atual</li>
+<li><strong>E</strong> o CRM deve perguntar "Registrar no financeiro?"</li>
+<li><strong>E</strong>, ao escolher "Sim, lançar R$ 1.200,00", deve abrir a receita na GF com os serviços nas observações</li>
+</ul></div><div class="scn"><b>Cenário 5: Resultado do portal deixa o cartão Pendente (Exceção)</b><ul>
+<li><strong>Dado</strong> que o cartão "ESCOLA X — Pedido 2026123" veio do Radar e está aberto</li>
+<li><strong>Quando</strong> o Radar informar que a proposta foi recusada no portal</li>
+<li><strong>Então</strong> o cartão deve ficar <code>pending</code> (amarelo), sem data de fechamento</li>
+<li><strong>E</strong> deve entrar a nota "Resultado no portal" com o motivo e o vencedor</li>
+<li><strong>E</strong> o cartão deve continuar visível no filtro "Abertos"</li>
+</ul></div><div class="scn"><b>Cenário 6: Cartão fechado à mão não é alterado pelo Radar (Caso de Borda)</b><ul>
+<li><strong>Dado</strong> que o usuário já marcou o cartão do Radar como Perdido</li>
+<li><strong>Quando</strong> o portal mudar o status do orçamento para Aprovada</li>
+<li><strong>Então</strong> o status do cartão deve continuar <code>lost</code></li>
+<li><strong>E</strong> só a nota "Resultado no portal" deve ser acrescentada</li>
+</ul></div></div>
+<div class="feat"><h4>Funcionalidade: Exclusão e lixeira</h4><div class="scn"><b>Cenário 7: Excluir cartão com lançamento financeiro (Exceção)</b><ul>
+<li><strong>Dado</strong> que o cartão "Contrato Beta" tem uma receita lançada na GF</li>
+<li><strong>Quando</strong> o usuário pedir para excluir o cartão</li>
+<li><strong>Então</strong> o cartão não deve ir para a lixeira</li>
+<li><strong>E</strong> o sistema deve explicar o motivo e oferecer <strong>Arquivar</strong> e <strong>Ver Financeiro</strong></li>
+</ul></div><div class="scn"><b>Cenário 8: GF não responde e o cartão nunca foi lido (Caso de Borda)</b><ul>
+<li><strong>Dado</strong> que a integração está no modo direto e a GF não responde</li>
+<li><strong>E</strong> o cartão nunca foi lido da GF</li>
+<li><strong>Quando</strong> o usuário pedir para excluir o cartão</li>
+<li><strong>Então</strong> a exclusão deve ser bloqueada com "não consegui confirmar o financeiro"</li>
+</ul></div><div class="scn"><b>Cenário 9: Restaurar cartão (Caminho Feliz)</b><ul>
+<li><strong>Dado</strong> que o cartão "Escola Alfa" foi excluído há 5 dias, com 3 atividades e 2 notas</li>
+<li><strong>Quando</strong> quem o excluiu clicar em <strong>Restaurar</strong></li>
+<li><strong>Então</strong> o cartão, as 3 atividades e as 2 notas devem voltar como estavam</li>
+</ul></div><div class="scn"><b>Cenário 10: Restaurar item que depende de outro na lixeira (Caso de Borda)</b><ul>
+<li><strong>Dado</strong> que o funil "Vendas" e uma das suas etapas estão na lixeira</li>
+<li><strong>Quando</strong> o usuário tentar restaurar só a etapa</li>
+<li><strong>Então</strong> o sistema deve pedir: "Restaure antes o funil “Vendas”, que também está na lixeira."</li>
+</ul></div></div>
+<div class="feat"><h4>Funcionalidade: Atividades e lembretes</h4><div class="scn"><b>Cenário 11: Atividade sem finalização fica atrasada no dia seguinte (Caso de Borda)</b><ul>
+<li><strong>Dado</strong> que uma tarefa começou ontem às 23:00, sem finalização, e não foi concluída</li>
+<li><strong>Quando</strong> o usuário abrir a lista de atividades hoje</li>
+<li><strong>Então</strong> a tarefa deve aparecer em "Atrasadas", com "atrasada há 1 dia (sem finalização)"</li>
+</ul></div><div class="scn"><b>Cenário 12: Lembretes perdidos com o Chrome fechado (Caso de Borda)</b><ul>
+<li><strong>Dado</strong> que três atividades começaram enquanto o Chrome estava fechado</li>
+<li><strong>Quando</strong> o Chrome for aberto</li>
+<li><strong>Então</strong> o usuário deve receber <strong>um</strong> aviso "3 atividades começaram enquanto o Chrome estava fechado"</li>
+<li><strong>E</strong> nenhum lembrete individual dessas atividades deve ser enviado</li>
+</ul></div><div class="scn"><b>Cenário 13: Falha no envio pelo WhatsApp (Exceção)</b><ul>
+<li><strong>Dado</strong> que o lembrete de uma atividade tem o canal WhatsApp</li>
+<li><strong>E</strong> a aba do WhatsApp Web está fechada</li>
+<li><strong>Quando</strong> chegar a hora do lembrete</li>
+<li><strong>Então</strong> o sistema deve tentar de novo em 5, 15 e 60 minutos</li>
+<li><strong>E</strong>, se a última falhar, deve mostrar no sino "Não foi possível avisar por WhatsApp" com o motivo</li>
+</ul></div></div>
+<div class="feat"><h4>Funcionalidade: Anti-duplicidade e mesclagem</h4><div class="scn"><b>Cenário 14: Contato com nome parecido (Exceção)</b><ul>
+<li><strong>Dado</strong> que existe o contato "Maria Souza"</li>
+<li><strong>Quando</strong> o usuário digitar "Maria Sousa" no formulário de novo contato e clicar em Salvar</li>
+<li><strong>Então</strong> o sistema deve segurar a gravação e perguntar <strong>Abrir existente</strong> ou <strong>Criar mesmo assim</strong></li>
+</ul></div><div class="scn"><b>Cenário 15: Mesclar dois registros ligados à GF (Caso de Borda)</b><ul>
+<li><strong>Dado</strong> que as organizações "Escola Alfa Ltda" e "Escola Alfa" já foram enviadas à Gestão Financeira</li>
+<li><strong>Quando</strong> o usuário tentar mesclá-las</li>
+<li><strong>Então</strong> a mesclagem deve ser recusada, com a explicação</li>
+</ul></div></div>
+<div class="feat"><h4>Funcionalidade: Nota fiscal</h4><div class="scn"><b>Cenário 16: Emissão bloqueada por pendência (Exceção)</b><ul>
+<li><strong>Dado</strong> que o cartão tem um serviço sem código de tributação nacional</li>
+<li><strong>Quando</strong> o usuário abrir a janela "Nota fiscal"</li>
+<li><strong>Então</strong> a pendência deve aparecer em vermelho</li>
+<li><strong>E</strong> o botão "Emitir" deve ficar desabilitado</li>
+</ul></div><div class="scn"><b>Cenário 17: Reenvio da mesma nota (Caso de Borda)</b><ul>
+<li><strong>Dado</strong> que a emissão anterior falhou depois de reservar a DPS número 15</li>
+<li><strong>Quando</strong> o usuário emitir de novo a mesma nota</li>
+<li><strong>Então</strong> a DPS deve ser enviada com o número 15, sem pular para o 16</li>
+</ul>
+<hr /></div></div></div>
+</section>
+
+<section id="apx-adr">
+  <h2><span class="num">C</span>Apêndice C — Decisões técnicas e limitações (ADR)</h2>
+  <p class="lead">Por que o sistema é como é, e o que fica para o futuro.</p>
+  <div class="card"><div class="tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">ID</th>
+<th style="text-align: left;">Decisão / Limitação</th>
+<th style="text-align: left;">Motivo</th>
+<th style="text-align: left;">Recomendação Futura</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>ADR-01</strong></td>
+<td style="text-align: left;">Banco SQLite local (OPFS), um por ambiente, num worker do documento offscreen que é o <strong>único dono</strong> do banco</td>
+<td style="text-align: left;">Dados no computador do cliente; popup e painel gravando sem sobrescrever um ao outro</td>
+<td style="text-align: left;">Ligar a sincronização da seção 5.1 do planejamento quando houver servidor</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-02</strong></td>
+<td style="text-align: left;">Todas as tabelas com UUID, <code>created/updated_by</code>, <code>deleted_at</code>, <code>version</code>, <code>workspace_id</code> e <code>change_log</code></td>
+<td style="text-align: left;">Preparar a sincronização futura; o <code>change_log</code> também alimenta histórico e lixeira</td>
+<td style="text-align: left;">Manter a regra em toda tabela nova</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-03</strong></td>
+<td style="text-align: left;">Sem servidor: lembretes, Radar, Calendly, Inter e GF dependem do <strong>Chrome aberto</strong> (service worker)</td>
+<td style="text-align: left;">Custo e privacidade</td>
+<td style="text-align: left;">Agendamento na nuvem para envio com o computador desligado</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-04</strong></td>
+<td style="text-align: left;">Baixa da InfinitePay <strong>manual</strong>; Calendly e Inter por leitura periódica</td>
+<td style="text-align: left;">Webhook exige servidor público</td>
+<td style="text-align: left;">Pequeno serviço que receba webhooks</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-05</strong></td>
+<td style="text-align: left;">A permissão de <strong>funis e etapas</strong> (criar, editar, excluir) <strong>não é conferida no banco</strong>: qualquer usuário consegue pela RPC</td>
+<td style="text-align: left;">Débito: as outras configurações conferem papel em <code>rpc/methods.ts</code></td>
+<td style="text-align: left;">Restringir <code>pipelines.*</code> e <code>stages.save</code> a administrador (e talvez gestor), como as tags e os campos</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-06</strong></td>
+<td style="text-align: left;">Licença <strong>por instalação</strong>, não por usuário</td>
+<td style="text-align: left;">Todos os usuários de um computador compartilham o banco</td>
+<td style="text-align: left;">Rever com a sincronização</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-07</strong></td>
+<td style="text-align: left;">Datas gravadas em ISO (UTC); períodos, backups e "hoje" calculados no <strong>fuso local</strong></td>
+<td style="text-align: left;">Evitar o erro de fuso já visto na GF</td>
+<td style="text-align: left;">Padronizar sempre por <code>lib/period.ts</code>/<code>taskTiming.ts</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-08</strong></td>
+<td style="text-align: left;">Segredos (chaves de IA, Pipedrive, Calendly, Chatwoot, Z-API, CallMeBot) ficam em <code>chrome.storage.local</code>, <strong>fora do backup</strong> por padrão</td>
+<td style="text-align: left;">Backup é arquivo comum na pasta do usuário</td>
+<td style="text-align: left;">Cofre do sistema operacional, se necessário</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-09</strong></td>
+<td style="text-align: left;">Certificados (NFS-e A1/A3, Inter) só no <strong>ConectCRM Fiscal</strong> (Native Messaging, DPAPI)</td>
+<td style="text-align: left;">O Chrome não apresenta certificado nem acessa o token</td>
+<td style="text-align: left;">Manter: o CRM nunca vê certificado nem PIN</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-10</strong></td>
+<td style="text-align: left;">Envios pelo WhatsApp Web usam a biblioteca WA-JS, injetada só no envio</td>
+<td style="text-align: left;">Envio sem abrir a conversa</td>
+<td style="text-align: left;">Automatizar o WhatsApp Web não é oficial: oferecer a Z-API ou a API da Meta para quem precisa de garantia</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-11</strong></td>
+<td style="text-align: left;">E-mail como canal de lembrete está <strong>desligado</strong> (<code>EMAIL_CHANNEL_ENABLED</code>), com o código mantido</td>
+<td style="text-align: left;">Sem envio próprio confiável</td>
+<td style="text-align: left;">Voltar com um serviço de e-mail ou com a conta Google configurada</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-12</strong></td>
+<td style="text-align: left;">A IA só escolhe consultas; os números vêm do SQL local</td>
+<td style="text-align: left;">Evitar números inventados e não mandar o banco ao provedor</td>
+<td style="text-align: left;">Manter em toda ferramenta nova do Copiloto</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-13</strong></td>
+<td style="text-align: left;">Paridade de contatos/organizações com a GF garantida por <strong>testes e pelo compilador</strong> (<code>protocol.ts</code> idêntico, <code>CARD_TO_COUNTERPARTY</code>)</td>
+<td style="text-align: left;">Os dois cadastros precisam continuar iguais</td>
+<td style="text-align: left;">Rodar os testes de paridade dos dois lados em toda mudança de cadastro</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-14</strong></td>
+<td style="text-align: left;">Sem suporte a Firefox</td>
+<td style="text-align: left;">Depende do documento offscreen, do service worker do Chrome e do ID fixo por <code>key</code></td>
+<td style="text-align: left;">Só se houver demanda</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-15</strong></td>
+<td style="text-align: left;">O Radar é <strong>só leitura</strong> (<code>127.0.0.1</code>), sem volta CRM → Radar</td>
+<td style="text-align: left;">Não arriscar o robô nem o portal</td>
+<td style="text-align: left;">Volta por rota de gravação autenticada, se necessário</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ADR-16</strong></td>
+<td style="text-align: left;">Rascunhos só em memória (perdem-se ao recarregar)</td>
+<td style="text-align: left;">Simplicidade; o navegador avisa antes de recarregar</td>
+<td style="text-align: left;">Guardar rascunhos no IndexedDB, se o uso pedir</td>
+</tr>
+</tbody>
+</table>
+<hr /></div></div>
+</section>
+
 
 </main>
 <footer>ConectCRM · Regras de negócio ilustradas · gerado a partir de especificacoes/29-regras-de-negocio.md</footer>
