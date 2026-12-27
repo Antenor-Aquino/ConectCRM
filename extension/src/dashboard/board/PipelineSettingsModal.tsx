@@ -8,10 +8,10 @@ import { TaButton, TaInput, TaSelect, badgePalette, type BadgeColor, cn } from "
 import { GuardedModal } from "../ui/GuardedModal";
 import { call } from "../../rpc/client";
 import type { Pipeline } from "../../db/pipelines";
+import type { FunnelType } from "../../db/funnelTypes";
 import { DEFAULT_CARD_FIELDS, parseCardFields } from "../../lib/cardFields";
-import { PIPELINE_TYPE_LABEL } from "../../lib/cardTypes";
+import { PIPELINE_TYPE_LABEL, cardText } from "../../lib/cardTypes";
 import { CardLayoutEditor } from "./CardLayoutEditor";
-import { CARD_TEXT } from "../../lib/cardTypes";
 import { DetailLayoutEditor } from "./DetailLayoutEditor";
 import { fieldGroups } from "../../lib/fieldGroups";
 import { isDefaultLayout, parseDetailLayout, resolveDetailLayout, type DetailItem } from "../../lib/detailLayout";
@@ -36,6 +36,9 @@ interface Draft {
 export function PipelineSettingsModal({ pipeline, onClose, onSaved }: { pipeline: Pipeline | null; onClose: () => void; onSaved: (archived: boolean) => void }) {
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
+  // Tipo cadastrado (spec 01, seção 2.2): troca só entre tipos de mesma base.
+  const [cardTypeId, setCardTypeId] = useState<string>("");
+  const [funnelTypes, setFunnelTypes] = useState<FunnelType[]>([]);
   const [stages, setStages] = useState<Draft[]>([]);
   const [original, setOriginal] = useState<{ id: string; name: string }[]>([]);
   const [moveTo, setMoveTo] = useState<Record<string, string>>({});
@@ -49,9 +52,11 @@ export function PipelineSettingsModal({ pipeline, onClose, onSaved }: { pipeline
     if (!pipeline) return;
     setName(pipeline.name);
     setCompany(pipeline.company_name ?? "");
+    setCardTypeId(pipeline.card_type_id ?? "");
+    void call("funnelTypes.list").then((l) => setFunnelTypes(l.filter((t) => t.base_type === pipeline.type))).catch(() => setFunnelTypes([]));
     setTab("etapas");
     setCardKeys(parseCardFields(pipeline.card_fields, pipeline.type));
-    void call("customFields.list", { entity: CARD_TEXT[pipeline.type].kind, pipelineId: pipeline.id }).then((list) => {
+    void call("customFields.list", { entity: cardText(pipeline).kind, pipelineId: pipeline.id }).then((list) => {
       // Mesma ordem da ficha: por categoria, como no cadastro.
       const visible = fieldGroups(list.filter((f) => !f.hidden)).flatMap((g) => g.fields);
       setDetailFields(visible);
@@ -82,7 +87,7 @@ export function PipelineSettingsModal({ pipeline, onClose, onSaved }: { pipeline
       const detailDefault = isDefaultLayout(detail, pipeline!.type, detailFields.map((f) => f.id));
       await call("pipelines.update", {
         id: pipeline!.id,
-        patch: { name, companyName: company, cardFields: isDefault ? null : cardKeys, detailLayout: detail.length && !detailDefault ? detail : null },
+        patch: { name, companyName: company, cardTypeId: cardTypeId || null, cardFields: isDefault ? null : cardKeys, detailLayout: detail.length && !detailDefault ? detail : null },
       });
       await call("stages.save", {
         pipelineId: pipeline!.id,
@@ -106,7 +111,20 @@ export function PipelineSettingsModal({ pipeline, onClose, onSaved }: { pipeline
       <Field label="Nome do funil" required>
         <TaInput value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <p className="text-theme-xs text-gray-500">Tipo: {PIPELINE_TYPE_LABEL[pipeline.type]} (não pode ser alterado).</p>
+      {funnelTypes.length === 0 ? (
+        <p className="text-theme-xs text-gray-500">Tipo: {PIPELINE_TYPE_LABEL[pipeline.type]} (não pode ser alterado).</p>
+      ) : (
+        <Field label="Tipo" hint={`A base ${PIPELINE_TYPE_LABEL[pipeline.type]} não muda; os tipos cadastrados com essa base só trocam o nome dos cartões.`}>
+          <TaSelect value={cardTypeId} onChange={(e) => setCardTypeId(e.target.value)} data-pipeline-card-type>
+            <option value="">{PIPELINE_TYPE_LABEL[pipeline.type]} (padrão)</option>
+            {funnelTypes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </TaSelect>
+        </Field>
+      )}
       <Field label="Empresa" hint="Opcional. Assina os lembretes por WhatsApp das atividades dos cartões deste funil (ex.: “Antenor · AEB Sistemas”).">
         <TaInput value={company} placeholder="Nome da empresa" onChange={(e) => setCompany(e.target.value)} data-pipeline-company />
       </Field>

@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowRight, Check } from "lucide-react";
 import { TaButton, TaInput, TaModal, TaSelect, cn } from "@tailadmin";
 import { call } from "../../rpc/client";
 import type { Pipeline, Stage } from "../../db/pipelines";
-import { CARD_TEXT, PIPELINE_TYPE_LABEL, PIPELINE_TYPE_ORDER } from "../../lib/cardTypes";
+import { PIPELINE_TYPE_LABEL, PIPELINE_TYPE_ORDER, cardText, categoryLabel } from "../../lib/cardTypes";
 import { errorText } from "../../lib/errors";
 import { normalizeText } from "../../lib/search";
 import { ErrorText, Field } from "../ui/form";
@@ -92,7 +92,7 @@ export function ChangePipelineModal({
             {currentStage && <StagePill name={currentStage.name} color={currentStage.color} />}
             <ArrowRight size={15} className="shrink-0 text-gray-400" />
             <span className="font-medium text-gray-800 dark:text-white/90">{target?.name}</span>
-            {target && <span className="text-theme-xs text-gray-400">({PIPELINE_TYPE_LABEL[target.type]})</span>}
+            {target && <span className="text-theme-xs text-gray-400">({categoryLabel(target)})</span>}
           </div>
           {clone && (
             <Field label="Nome da cópia">
@@ -119,7 +119,7 @@ export function ChangePipelineModal({
             <p className="mb-3 flex gap-2 rounded-lg bg-blue-light-50 px-3 py-2 text-theme-sm text-blue-light-700 dark:bg-blue-light-500/10 dark:text-blue-light-400" data-type-change>
               <AlertTriangle size={16} className="mt-0.5 shrink-0" />
               <span>
-                {clone ? "A cópia será" : "O cartão passa a ser"} <b>{CARD_TEXT[target.type].noun}</b> ({PIPELINE_TYPE_LABEL[target.type]}). Tags e campos personalizados de mesmo nome são
+                {clone ? "A cópia será" : "O cartão passa a ser"} <b>{cardText(target).noun}</b> ({categoryLabel(target)}). Tags e campos personalizados de mesmo nome são
                 levados; {clone ? ONLY_IN[pipeline.type].notCopied : ONLY_IN[pipeline.type].kept}.
               </span>
             </p>

@@ -7,7 +7,7 @@ import { GuardedModal } from "../ui/GuardedModal";
 import { call } from "../../rpc/client";
 import type { CustomField, CustomValue } from "../../db/customFields";
 import type { Pipeline, PipelineType, Stage } from "../../db/pipelines";
-import { CARD_TEXT } from "../../lib/cardTypes";
+import { CARD_TEXT, cardText } from "../../lib/cardTypes";
 import { formatCents, fromDateInput } from "../../lib/format";
 import { useSession } from "../session";
 import { Combobox, type ComboItem } from "../ui/Combobox";
@@ -25,6 +25,11 @@ import { errorText } from "../../lib/errors";
 
 export interface CardFormRequest {
   type: PipelineType;
+  /**
+   * Tipo de funil cadastrado (spec 01, seção 2.2): só funis desse tipo; null =
+   * só funis sem tipo cadastrado. Sem o campo, vale o do funil pedido (ou null).
+   */
+  cardTypeId?: string | null;
   pipelineId?: string;
   stageId?: string;
   /** Pré-preenchimento (popup do WhatsApp: contato da conversa aberta). */
@@ -52,8 +57,13 @@ export function CardFormModal({
 }) {
   const { user } = useSession();
   const type = request?.type ?? "comercial";
-  const text = CARD_TEXT[type];
-  const options = useMemo(() => pipelines.filter((p) => p.type === type), [pipelines, type]);
+  const cardTypeId =
+    request?.cardTypeId !== undefined ? request.cardTypeId : ((request?.pipelineId && pipelines.find((p) => p.id === request.pipelineId)?.card_type_id) ?? null);
+  const options = useMemo(
+    () => pipelines.filter((p) => p.type === type && (p.card_type_id ?? null) === (cardTypeId ?? null)),
+    [pipelines, type, cardTypeId],
+  );
+  const text = options[0] ? cardText(options[0]) : CARD_TEXT[type];
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");

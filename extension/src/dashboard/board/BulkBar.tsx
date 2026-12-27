@@ -30,7 +30,7 @@ import type { BulkAction, BulkResult } from "../../db/bulkCards";
 import type { CustomField, CustomValue } from "../../db/customFields";
 import type { BoardCard, BoardColumn } from "../../db/deals";
 import type { Pipeline, Stage } from "../../db/pipelines";
-import { CARD_TEXT, OUTCOME_TEXT, PIPELINE_TYPE_LABEL, PIPELINE_TYPE_ORDER } from "../../lib/cardTypes";
+import { OUTCOME_TEXT, PIPELINE_TYPE_LABEL, PIPELINE_TYPE_ORDER, cardText, categoryLabel } from "../../lib/cardTypes";
 import { errorText } from "../../lib/errors";
 import { formatCents, formatDate, fromDateInput } from "../../lib/format";
 import { downloadSpreadsheet } from "../../lib/spreadsheet";
@@ -67,7 +67,7 @@ export function BulkBar({
   onDone: (message: string, errors: BulkResult["errors"]) => void;
 }) {
   const { user } = useSession();
-  const text = CARD_TEXT[pipeline.type];
+  const text = cardText(pipeline);
   const outcome = OUTCOME_TEXT[pipeline.type];
   const [menu, setMenu] = useState<"stage" | "owner" | "more" | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -442,7 +442,7 @@ function PipelineDialog({
       </Field>
       {typeChange && (
         <p className="rounded-lg bg-warning-50 px-3 py-2 text-theme-xs text-warning-800">
-          O destino é {PIPELINE_TYPE_LABEL[dest.type].toLowerCase()}: os cartões passam a ser {CARD_TEXT[dest.type].noun}s. Tags e campos de mesmo nome são
+          O destino é do tipo {categoryLabel(dest)}: os cartões passam a ser {cardText(dest).noun}s. Tags e campos de mesmo nome são
           levados.
         </p>
       )}
@@ -512,7 +512,7 @@ function TagsDialog({
   return (
     <TaModal isOpen onClose={onClose} title={remove ? "Remover tags" : "Adicionar tags"} width="max-w-md">
       <Field label="Tags" hint={remove ? "Saem dos cartões selecionados que as tiverem." : "Somadas às tags que os cartões já têm."}>
-        <TagPicker entity={CARD_TEXT[pipeline.type].kind} value={ids} onChange={setIds} />
+        <TagPicker entity={cardText(pipeline).kind} value={ids} onChange={setIds} />
       </Field>
       <Footer
         busy={busy}
@@ -527,7 +527,7 @@ function TagsDialog({
 
 /** Atualizar um campo em todos: data do tipo, origem ou campo personalizado do funil. */
 function FieldDialog({ pipeline, busy, onClose, onApply }: { pipeline: Pipeline; busy: boolean; onClose: () => void; onApply: ApplyFn }) {
-  const kind = CARD_TEXT[pipeline.type].kind;
+  const kind = cardText(pipeline).kind;
   const standard: { key: string; label: string; date: boolean }[] = [
     ...(kind === "deal" ? [{ key: "expectedCloseAt", label: "Previsão de fechamento", date: true }] : []),
     ...(kind === "ticket" ? [{ key: "slaAt", label: "SLA", date: true }] : []),

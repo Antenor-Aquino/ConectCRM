@@ -9,6 +9,8 @@ import type { Pipeline, PipelineType } from "../db/pipelines";
 import type { DbEnv } from "../lib/environment";
 import type { OpenChat } from "../lib/whatsapp";
 import { CardFormModal, type CardFormRequest } from "../dashboard/cards/CardFormModal";
+import { cardText, funnelCategories } from "../lib/cardTypes";
+import type { NewCardOption } from "./TargetSection";
 import { LockScreen } from "../dashboard/components/LockScreen";
 import { LicenseGate } from "../dashboard/license/LicenseGate";
 import { SessionProvider, useSession } from "../dashboard/session";
@@ -77,9 +79,11 @@ function Main() {
 
   const onContact = useCallback((chat: OpenChat | null, person: PersonListItem | null) => setContact({ chat, person }), []);
 
-  const newCard = (type: PipelineType, person?: { id: string; label: string }) => {
+  // Opções de "Novo cartão": uma por categoria de funil ativa (tipos padrão e cadastrados).
+  const newOptions: NewCardOption[] = funnelCategories(pipelines).map((c) => ({ key: c.key, type: c.type, cardTypeId: c.cardTypeId, label: cardText(c.sample).newTitle }));
+  const newCard = (opt: Pick<NewCardOption, "type" | "cardTypeId">, person?: { id: string; label: string }) => {
     const p = person ?? (contact.person ? { id: contact.person.id, label: contact.person.name } : null);
-    setCardForm({ type, person: p, origin: contact.chat?.open ? "WhatsApp" : undefined });
+    setCardForm({ type: opt.type, cardTypeId: opt.cardTypeId, person: p, origin: contact.chat?.open ? "WhatsApp" : undefined });
   };
 
   return (
@@ -108,14 +112,14 @@ function Main() {
       </header>
 
       <main className="space-y-3 p-3">
-        <ChatSection targetId={targetId} onPick={setTarget} onNewCard={(person) => newCard(activeTypes[0] ?? "comercial", person)} onContact={onContact} />
+        <ChatSection targetId={targetId} onPick={setTarget} onNewCard={(person) => newCard(newOptions[0] ?? { type: activeTypes[0] ?? "comercial", cardTypeId: null }, person)} onContact={onContact} />
         {targetLoaded && (
           <TargetSection
             targetId={targetId}
             setTarget={setTarget}
             refreshKey={refreshKey}
-            activeTypes={activeTypes}
-            onNewCard={(t) => newCard(t)}
+            newOptions={newOptions}
+            onNewCard={(o) => newCard(o)}
             onNewTask={(meeting) => targetId && setTask({ dealId: targetId, meeting })}
           />
         )}

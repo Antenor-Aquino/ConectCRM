@@ -8,7 +8,7 @@ import { DragHandle, moveKey, useDragSort } from "../ui/dragSort";
 import type { CardFieldValue } from "../../db/cardFieldValues";
 import type { BoardCard, BoardColumn } from "../../db/deals";
 import type { Pipeline, PipelineType } from "../../db/pipelines";
-import { CARD_TEXT, OUTCOME_TEXT } from "../../lib/cardTypes";
+import { OUTCOME_TEXT, cardText } from "../../lib/cardTypes";
 import { formatCents } from "../../lib/format";
 import { normalizeText } from "../../lib/search";
 import { Popover } from "../ui/Popover";
@@ -86,7 +86,7 @@ export function BoardList({
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
-  const text = CARD_TEXT[pipeline.type];
+  const text = cardText(pipeline);
   const allOptions = useMemo(() => [{ key: STAGE_COLUMN, label: "Etapa", group: "Negócio" }, ...options], [options]);
   const label = (k: string) => allOptions.find((o) => o.key === k)?.label ?? "Campo removido";
   const visible = keys.filter((k) => allOptions.some((o) => o.key === k));

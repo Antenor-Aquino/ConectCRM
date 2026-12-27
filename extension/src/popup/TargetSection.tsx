@@ -8,7 +8,6 @@ import { call } from "../rpc/client";
 import type { ActivityListItem } from "../db/activities";
 import type { CardDetail } from "../db/deals";
 import type { PipelineType } from "../db/pipelines";
-import { CARD_TEXT } from "../lib/cardTypes";
 import { formatCents } from "../lib/format";
 import { taskTiming } from "../lib/taskTiming";
 import { useSession } from "../dashboard/session";
@@ -22,19 +21,27 @@ async function searchCards(text: string): Promise<ComboItem[]> {
   return list.map((c) => ({ id: c.id, label: c.title, sublabel: `${KIND[c.kind]} · ${c.pipeline_name}${c.person_name ? ` · ${c.person_name}` : ""}` }));
 }
 
+/** "Novo cartão" no popup: uma opção por categoria de funil (tipo padrão ou cadastrado). */
+export interface NewCardOption {
+  key: string;
+  type: PipelineType;
+  cardTypeId: string | null;
+  label: string;
+}
+
 export function TargetSection({
   targetId,
   setTarget,
   refreshKey,
-  activeTypes,
+  newOptions,
   onNewCard,
   onNewTask,
 }: {
   targetId: string | null;
   setTarget: (id: string | null) => void;
   refreshKey: number;
-  activeTypes: PipelineType[];
-  onNewCard: (type: PipelineType) => void;
+  newOptions: NewCardOption[];
+  onNewCard: (option: NewCardOption) => void;
   onNewTask: (meeting: boolean) => void;
 }) {
   const { users } = useSession();
@@ -142,7 +149,7 @@ export function TargetSection({
       )}
 
       <div className="relative mt-3 grid grid-cols-4 gap-1.5">
-        <TaButton size="sm" startIcon={<Plus size={14} />} onClick={() => (activeTypes.length === 1 ? onNewCard(activeTypes[0]!) : setNewMenu((v) => !v))}>
+        <TaButton size="sm" startIcon={<Plus size={14} />} onClick={() => (newOptions.length === 1 ? onNewCard(newOptions[0]!) : setNewMenu((v) => !v))}>
           Novo
         </TaButton>
         <TaButton size="sm" disabled={!card} startIcon={<ListPlus size={14} />} onClick={() => onNewTask(false)}>
@@ -156,9 +163,9 @@ export function TargetSection({
         </TaButton>
         {newMenu && (
           <div className="absolute left-0 top-10 z-20 w-56 rounded-xl border border-gray-200 bg-white p-1 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900">
-            {activeTypes.map((t) => (
+            {newOptions.map((t) => (
               <button
-                key={t}
+                key={t.key}
                 type="button"
                 className="block w-full rounded-lg px-3 py-2 text-left text-theme-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
                 onClick={() => {
@@ -166,10 +173,10 @@ export function TargetSection({
                   onNewCard(t);
                 }}
               >
-                {CARD_TEXT[t].newTitle}
+                {t.label}
               </button>
             ))}
-            {activeTypes.length === 0 && <p className="px-3 py-2 text-theme-xs text-gray-500">Crie um funil no CRM primeiro.</p>}
+            {newOptions.length === 0 && <p className="px-3 py-2 text-theme-xs text-gray-500">Crie um funil no CRM primeiro.</p>}
           </div>
         )}
       </div>

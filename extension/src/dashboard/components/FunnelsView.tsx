@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronsLeft, ChevronsRight, CircleDollarSign, Eye, EyeOff, FolderKanban, LifeBuoy, Plus } from "lucide-react";
 import { TaButton, cn } from "@tailadmin";
 import type { Pipeline, PipelineType } from "../../db/pipelines";
-import { PIPELINE_TYPE_LABEL, PIPELINE_TYPE_ORDER } from "../../lib/cardTypes";
+import { PIPELINE_TYPE_LABEL, categoryKey, funnelCategories } from "../../lib/cardTypes";
 import { Board } from "../board/Board";
 import { FunnelStatsModal } from "../board/FunnelStatsModal";
 import { PipelineSettingsModal } from "../board/PipelineSettingsModal";
@@ -53,9 +53,9 @@ export function FunnelsView({
   const [creating, setCreating] = useState(false);
   // Funis ocultos (por usuário, no banco) e, por grupo, se os ocultos estão à mostra (preferência desta tela).
   const [hidden, setHidden] = useState<string[]>([]);
-  const [showHidden, setShowHidden] = useState<PipelineType[]>(() => {
+  const [showHidden, setShowHidden] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(SHOW_HIDDEN_KEY) ?? "[]") as PipelineType[];
+      return JSON.parse(localStorage.getItem(SHOW_HIDDEN_KEY) ?? "[]") as string[];
     } catch {
       return [];
     }
@@ -64,7 +64,7 @@ export function FunnelsView({
     void call("pipelines.hiddenForMe").then(setHidden).catch(() => undefined);
   }, []);
   const toggleHidden = (id: string) => void call("pipelines.setHiddenForMe", { id, hidden: !hidden.includes(id) }).then(setHidden);
-  const toggleShowHidden = (t: PipelineType) => {
+  const toggleShowHidden = (t: string) => {
     const next = showHidden.includes(t) ? showHidden.filter((x) => x !== t) : [...showHidden, t];
     setShowHidden(next);
     try {
@@ -74,7 +74,7 @@ export function FunnelsView({
     }
   };
   /** Funis do grupo que aparecem: os ocultos só com "ver ocultos" (o funil aberto aparece sempre). */
-  const visibleOf = (t: PipelineType) => pipelines.filter((p) => p.type === t && (!hidden.includes(p.id) || showHidden.includes(t) || p.id === selected?.id));
+  const visibleOf = (t: string) => pipelines.filter((p) => categoryKey(p) === t && (!hidden.includes(p.id) || showHidden.includes(t) || p.id === selected?.id));
   const [editing, setEditing] = useState(false);
   const [stats, setStats] = useState(false);
   // Painel de funis retrátil: aberto ou recolhido numa faixa estreita (só as siglas); lembra a escolha.
@@ -145,14 +145,17 @@ export function FunnelsView({
             <p className="text-theme-xs text-gray-500">Nenhum funil ainda.</p>
           ) : (
             <div className="space-y-4">
-              {PIPELINE_TYPE_ORDER.filter((t) => pipelines.some((p) => p.type === t)).map((t) => (
+              {funnelCategories(pipelines).map(({ key: t, label, type: baseType }) => (
                 <section key={t} data-funnel-group={t}>
                   {(() => {
-                    const nHidden = pipelines.filter((p) => p.type === t && hidden.includes(p.id)).length;
+                    const nHidden = pipelines.filter((p) => categoryKey(p) === t && hidden.includes(p.id)).length;
                     const showing = showHidden.includes(t);
                     return (
                       <h3 className="mb-1.5 flex items-center justify-between border-b border-gray-200 pb-1.5 text-theme-sm font-bold text-gray-800 dark:border-gray-700 dark:text-white/90">
-                        {PIPELINE_TYPE_LABEL[t]}
+                        <span className="flex min-w-0 items-baseline gap-1.5">
+                          <span className="truncate">{label}</span>
+                          {label !== PIPELINE_TYPE_LABEL[baseType] && <span className="shrink-0 text-[11px] font-normal text-gray-400">{PIPELINE_TYPE_LABEL[baseType]}</span>}
+                        </span>
                         {nHidden > 0 && (
                           <button
                             type="button"
@@ -218,13 +221,13 @@ export function FunnelsView({
           <button type="button" title="Novo funil" onClick={() => setCreating(true)} className="mb-1 flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5">
             <Plus size={16} />
           </button>
-          {PIPELINE_TYPE_ORDER.filter((t) => pipelines.some((p) => p.type === t)).map((t) => (
-            <section key={t} className="flex w-full flex-col items-center gap-1 border-t border-gray-200 pt-2 mt-1 dark:border-gray-700" title={PIPELINE_TYPE_LABEL[t]}>
+          {funnelCategories(pipelines).map(({ key: t, label, type: baseType }) => (
+            <section key={t} className="flex w-full flex-col items-center gap-1 border-t border-gray-200 pt-2 mt-1 dark:border-gray-700" title={label}>
               {visibleOf(t).map((p) => (
                   <button
                     key={p.id}
                     type="button"
-                    title={`${p.name} · ${PIPELINE_TYPE_LABEL[t]}`}
+                    title={`${p.name} · ${label}`}
                     aria-label={p.name}
                     onClick={() => onSelect(p.id)}
                     className={cn(

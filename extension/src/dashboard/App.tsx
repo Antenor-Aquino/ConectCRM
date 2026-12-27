@@ -12,6 +12,7 @@ import type { OpenCardMessage } from "../rpc/protocol";
 import type { DbEnv } from "../lib/environment";
 import type { Pipeline, PipelineType } from "../db/pipelines";
 import type { QuickCreateOption } from "../lib/quickCreate";
+import { funnelCategories } from "../lib/cardTypes";
 import { CardFormModal, type CardFormRequest } from "./cards/CardFormModal";
 import { AutoBackupPermissionModal, DocBackupPermissionModal } from "./components/AutoBackupPermissionModal";
 import { ComingSoonModal } from "./components/ComingSoonModal";
@@ -325,6 +326,11 @@ function Main() {
   }, [reload, user.id]);
 
   const selected = pipelines.find((p) => p.id === selectedId) ?? pipelines[0] ?? null;
+  // Tipos de funil cadastrados com funil ativo: entram no botão "+".
+  const activeFunnelTypes = useMemo(
+    () => funnelCategories(pipelines).flatMap((c) => (c.cardTypeId ? [{ id: c.cardTypeId, name: c.label, type: c.type }] : [])),
+    [pipelines],
+  );
   const select = (id: string) => {
     setSelectedId(id);
     setOpenCardId(null);
@@ -340,12 +346,14 @@ function Main() {
     if (option.id === "tarefa") return setNewTask(true);
     if (option.id === "contato") return setNewPerson(true);
     if (option.id === "organizacao") return setNewOrg(true);
-    const type = TYPE_BY_OPTION[option.id];
+    const type = option.cardTypeId ? option.requires : TYPE_BY_OPTION[option.id];
     if (!type) {
       setComingSoon(`Cadastro de ${option.label.toLowerCase()}`);
       return;
     }
-    setCardForm({ type, pipelineId: selected?.type === type ? selected.id : undefined });
+    // Tipo cadastrado ("Licitação") ou o padrão sem tipo cadastrado.
+    const cardTypeId = option.cardTypeId ?? null;
+    setCardForm({ type, cardTypeId, pipelineId: selected?.type === type && (selected.card_type_id ?? null) === cardTypeId ? selected.id : undefined });
   };
 
   // Vínculos de documentos abrem o cadastro (cartão no funil, tarefa, contato, organização).
@@ -377,7 +385,7 @@ function Main() {
             actionItems={[SETTINGS_ITEM]}
             activeId={tab}
             onSelect={setTab}
-            beforeNavEnd={shown("criar") ? <QuickCreateMenu activeTypes={activeTypes} onSelect={onQuickCreate} /> : undefined}
+            beforeNavEnd={shown("criar") ? <QuickCreateMenu activeTypes={activeTypes} funnelTypes={activeFunnelTypes} onSelect={onQuickCreate} /> : undefined}
             search={
               <GlobalSearch
                 nav={{
@@ -514,7 +522,7 @@ function Main() {
             onSelect={(id) => nav.guard(() => select(id))}
             refreshKey={refreshKey}
             onChanged={reload}
-            onCreateCard={(p, stageId) => setCardForm({ type: p.type, pipelineId: p.id, stageId })}
+            onCreateCard={(p, stageId) => setCardForm({ type: p.type, cardTypeId: p.card_type_id ?? null, pipelineId: p.id, stageId })}
             openCardId={openCardId}
             onOpenCard={(id) => (id === null ? setOpenCardId(null) : nav.guard(() => setOpenCardId(id)))}
           />
